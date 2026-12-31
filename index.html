@@ -1,0 +1,2624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FAF8F5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Yirgach3offe" />
+  <title>Yirgach3offe · 咖啡豆单与复购比价</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cafe: {
+              bg: '#FAF8F5',
+              surface: '#FFFFFF',
+              cream: '#F3EDE4',
+              border: '#E8DFD5',
+              ink: '#2C221E',
+              muted: '#7A6A60',
+              accent: '#A66E38',
+              accentDark: '#8A582A',
+              accentSoft: '#F6ECE1',
+              sage: '#4F7759',
+              sageSoft: '#EAF2EC',
+              berry: '#9E4747',
+              berrySoft: '#F8EAE9',
+            }
+          },
+          fontFamily: {
+            sans: [
+              '-apple-system',
+              'BlinkMacSystemFont',
+              '"PingFang SC"',
+              '"Hiragino Sans GB"',
+              '"Microsoft YaHei"',
+              '"Noto Sans SC"',
+              'sans-serif'
+            ]
+          },
+          boxShadow: {
+            card: '0 2px 12px rgba(44, 34, 30, 0.045)',
+            nav: '0 -4px 20px rgba(44, 34, 30, 0.06)'
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Alpine.js CDN -->
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+
+  <style>
+    [x-cloak] { display: none !important; }
+    html {
+      background-color: #FAF8F5;
+      color: #2C221E;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+      overflow-x: clip;
+    }
+    body {
+      overflow-x: clip;
+      max-width: 100vw;
+    }
+    button, a, select, input, textarea {
+      touch-action: manipulation;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .scroll-touch {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    /* iOS Safari：防止表单聚焦时自动放大页面，同时规范日期框最小高度与宽度 */
+    @media (max-width: 639px) {
+      input[type="text"],
+      input[type="number"],
+      input[type="date"],
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+      input[type="date"] {
+        min-height: 44px;
+        -webkit-appearance: none;
+      }
+    }
+  </style>
+</head>
+<body class="bg-cafe-bg text-cafe-ink font-sans antialiased min-h-screen" x-data="coffeeApp()" x-cloak>
+
+  <!-- 顶部导航栏（桌面端含 Tab，移动端仅展示品牌标题） -->
+  <header class="sticky top-0 z-30 bg-cafe-bg/90 backdrop-blur-md border-b border-cafe-border/80">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <!-- 品牌标识 -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-cafe-ink text-cafe-bg flex items-center justify-center shadow-sm">
+          <!-- 咖啡豆 SVG -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3C7.5 3 4 7 4 12s3.5 9 8 9 8-4 8-9-3.5-9-8-9Z" />
+            <path d="M12 3c-1.8 3.2-1.8 6.8 0 9s1.8 5.8 0 9" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-semibold tracking-tight leading-tight">Yirgach3offe</h1>
+        </div>
+      </div>
+
+      <!-- 桌面端顶部 Tab 导航 -->
+      <nav class="hidden md:flex items-center bg-cafe-cream/80 p-1 rounded-xl border border-cafe-border/70" aria-label="主导航">
+        <template x-for="tab in tabs" :key="tab.id">
+          <button
+            type="button"
+            @click="activeTab = tab.id"
+            :class="activeTab === tab.id
+              ? 'bg-white text-cafe-ink shadow-sm font-medium'
+              : 'text-cafe-muted hover:text-cafe-ink'"
+            class="px-4 py-1.5 rounded-lg text-sm transition-all duration-150 flex items-center gap-1.5 cursor-pointer"
+          >
+            <span x-html="tab.icon" class="w-4 h-4"></span>
+            <span x-text="tab.label"></span>
+          </button>
+        </template>
+      </nav>
+
+      <!-- 右侧状态提示（移动端也保留简洁计数） -->
+      <div class="flex items-center gap-2 text-xs text-cafe-muted">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cafe-cream/90 border border-cafe-border/80">
+          <span class="w-1.5 h-1.5 rounded-full bg-cafe-sage"></span>
+          <span class="tabular-nums" x-text="drinkingCount + ' 支在喝'"></span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主内容区（底部预留移动端 TabBar 高度） -->
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-28 md:pb-12">
+
+    <!-- ==================== 视图 A：豆单看板 ==================== -->
+    <section x-show="activeTab === 'beans'" x-transition.opacity.duration.150ms class="space-y-5">
+      <!-- 顶部概览卡片 -->
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+        <button
+          type="button"
+          @click="beanFilterStatus = '在喝'"
+          :class="beanFilterStatus === '在喝'
+            ? 'border-cafe-accent ring-1 ring-cafe-accent/25 bg-cafe-accentSoft/25'
+            : 'border-cafe-border/80 bg-cafe-surface hover:border-cafe-accent/45'"
+          class="text-left rounded-2xl p-3.5 sm:p-4 border shadow-card transition-all cursor-pointer focus:outline-none"
+          aria-label="筛选在喝豆子"
+        >
+          <div class="flex items-center justify-between gap-1">
+            <p class="text-xs text-cafe-muted">在喝豆子</p>
+            <span
+              x-show="beanFilterStatus === '在喝'"
+              class="w-1.5 h-1.5 rounded-full bg-cafe-accent shrink-0"
+            ></span>
+          </div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span class="text-xl sm:text-3xl font-semibold tabular-nums text-cafe-ink" x-text="drinkingCount"></span>
+            <span class="text-xs text-cafe-muted">支</span>
+          </div>
+          <p class="text-[11px] text-cafe-muted mt-1 hidden sm:block tabular-nums" x-text="'共收录 ' + beans.length + ' 支豆单'"></p>
+        </button>
+
+        <button
+          type="button"
+          @click="beanFilterStatus = '库存中'"
+          :class="beanFilterStatus === '库存中'
+            ? 'border-cafe-accent ring-1 ring-cafe-accent/25 bg-cafe-accentSoft/25'
+            : 'border-cafe-border/80 bg-cafe-surface hover:border-cafe-accent/45'"
+          class="text-left rounded-2xl p-3.5 sm:p-4 border shadow-card transition-all cursor-pointer focus:outline-none"
+          aria-label="筛选库存待开封豆子"
+        >
+          <div class="flex items-center justify-between gap-1">
+            <p class="text-xs text-cafe-muted">库存/待开封</p>
+            <span
+              x-show="beanFilterStatus === '库存中'"
+              class="w-1.5 h-1.5 rounded-full bg-cafe-accent shrink-0"
+            ></span>
+          </div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span class="text-xl sm:text-3xl font-semibold tabular-nums text-cafe-ink" x-text="stockCount"></span>
+            <span class="text-xs text-cafe-muted">支</span>
+          </div>
+          <p class="text-[11px] text-cafe-muted mt-1 hidden sm:block">点击查看未开封豆子</p>
+        </button>
+
+        <div class="bg-cafe-surface rounded-2xl p-3.5 sm:p-4 border border-cafe-border/80 shadow-card min-w-0">
+          <p class="text-xs text-cafe-muted truncate">平均单克价</p>
+          <div class="mt-1 flex items-baseline gap-0.5 sm:gap-1 flex-wrap">
+            <span class="text-xl sm:text-3xl font-semibold tabular-nums text-cafe-accent" x-text="avgPricePerGram"></span>
+            <span class="text-[11px] sm:text-xs text-cafe-muted">元/g</span>
+          </div>
+          <p class="text-[11px] text-cafe-muted mt-1 hidden sm:block">历史购买加权均价</p>
+        </div>
+      </div>
+
+      <!-- 列表标题栏 + 新增按钮 -->
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-semibold">我的豆单</h2>
+          <p class="text-xs text-cafe-muted mt-0.5 tabular-nums" x-text="'当前显示 ' + filteredBeans.length + ' / ' + beans.length + ' 支豆单'"></p>
+        </div>
+        <button
+          type="button"
+          @click="openBeanModal()"
+          class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-cafe-ink hover:bg-cafe-accent text-white text-sm font-medium shadow-sm transition-colors cursor-pointer shrink-0 min-h-[42px]"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          <span>新增豆单</span>
+        </button>
+      </div>
+
+      <!-- 筛选与排序工具栏 -->
+      <div class="bg-cafe-surface rounded-2xl p-3.5 sm:p-4 border border-cafe-border/80 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <!-- 状态筛选胶囊 -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <template x-for="st in statusFilterOptions" :key="st">
+            <button
+              type="button"
+              @click="beanFilterStatus = st"
+              :class="beanFilterStatus === st
+                ? 'bg-cafe-ink text-white font-medium'
+                : 'bg-cafe-bg text-cafe-muted hover:text-cafe-ink border border-cafe-border/70'"
+              class="px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer min-h-[38px] sm:min-h-[34px]"
+            >
+              <span x-text="st"></span>
+              <span class="ml-1 opacity-75 tabular-nums" x-text="getStatusCount(st)"></span>
+            </button>
+          </template>
+        </div>
+
+        <!-- 处理法筛选 + 排序下拉 -->
+        <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+          <select
+            x-model="beanFilterProcess"
+            aria-label="按处理法筛选"
+            class="flex-1 sm:flex-none min-w-0 bg-cafe-bg border border-cafe-border/80 text-cafe-ink text-xs rounded-lg px-2.5 py-2 focus:outline-none focus:border-cafe-accent cursor-pointer min-h-[40px] sm:min-h-[36px]"
+          >
+            <option value="全部">全部处理法</option>
+            <template x-for="proc in processOptions" :key="proc">
+              <option :value="proc" x-text="proc"></option>
+            </template>
+          </select>
+
+          <select
+            x-model="beanSortBy"
+            aria-label="排序方式"
+            class="flex-1 sm:flex-none min-w-0 bg-cafe-bg border border-cafe-border/80 text-cafe-ink text-xs rounded-lg px-2.5 py-2 focus:outline-none focus:border-cafe-accent cursor-pointer min-h-[40px] sm:min-h-[36px]"
+          >
+            <option value="latestOpen">按最新开封</option>
+            <option value="priceAsc">元/g 从低到高</option>
+            <option value="priceDesc">元/g 从高到低</option>
+            <option value="ratingDesc">评分从高到低</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 空状态 -->
+      <template x-if="filteredBeans.length === 0">
+        <div class="bg-cafe-surface rounded-2xl p-10 border border-dashed border-cafe-border text-center space-y-3">
+          <p class="text-sm text-cafe-muted">当前筛选条件下没有找到咖啡豆</p>
+          <div class="flex items-center justify-center gap-2">
+            <button
+              type="button"
+              @click="beanFilterStatus = '全部'; beanFilterProcess = '全部'"
+              class="px-3.5 py-2 rounded-xl text-xs font-medium bg-cafe-cream text-cafe-ink hover:bg-cafe-border/60 transition-colors cursor-pointer"
+            >
+              重置筛选
+            </button>
+            <button
+              type="button"
+              @click="openBeanModal()"
+              class="px-3.5 py-2 rounded-xl text-xs font-medium bg-cafe-ink text-white hover:bg-cafe-accent transition-colors cursor-pointer"
+            >
+              + 新增一支豆子
+            </button>
+          </div>
+        </div>
+      </template>
+
+      <!-- 豆单卡片网格 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5" x-show="filteredBeans.length > 0">
+        <template x-for="bean in filteredBeans" :key="bean.id">
+          <article class="bg-cafe-surface rounded-2xl p-4 sm:p-5 border border-cafe-border/80 shadow-card flex flex-col justify-between gap-3.5 hover:border-cafe-accent/40 transition-colors">
+            <!-- 卡片头部：品牌、豆名、状态 -->
+            <div>
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-medium text-cafe-accent" x-text="bean.brand"></span>
+                    <span class="text-[11px] px-2 py-0.5 rounded-md bg-cafe-cream text-cafe-muted" x-text="bean.process"></span>
+                    <span class="text-[11px] px-2 py-0.5 rounded-md bg-cafe-cream text-cafe-muted" x-text="bean.roast + '烘'"></span>
+                  </div>
+                  <h3 class="text-base sm:text-lg font-semibold text-cafe-ink mt-1 leading-snug break-words" x-text="bean.name"></h3>
+                </div>
+
+                <!-- 状态徽章 -->
+                <span
+                  class="shrink-0 text-xs font-medium px-2.5 py-1 rounded-full"
+                  :class="{
+                    'bg-cafe-sageSoft text-cafe-sage': bean.status === '在喝',
+                    'bg-cafe-cream text-cafe-muted': bean.status === '已喝完',
+                    'bg-cafe-accentSoft text-cafe-accent': bean.status === '库存中'
+                  }"
+                  x-text="bean.status"
+                ></span>
+              </div>
+
+              <!-- 价格与性价比核心指标 -->
+              <div class="mt-4 p-3 rounded-xl bg-cafe-bg/90 border border-cafe-border/60 space-y-2">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div class="flex items-baseline gap-1.5 flex-wrap">
+                    <span class="text-xl font-semibold tabular-nums text-cafe-ink" x-text="formatPricePerGram(bean)"></span>
+                    <span class="text-xs text-cafe-muted">元/g</span>
+                    <span class="text-xs text-cafe-muted tabular-nums" x-text="'(¥' + bean.price + ' / ' + bean.weight + 'g)'"></span>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <!-- 性价比档位 -->
+                    <span
+                      class="text-[11px] font-medium px-2 py-0.5 rounded-md"
+                      :class="getCostTier(bean).cls"
+                      x-text="getCostTier(bean).label"
+                    ></span>
+                    <!-- 史低好价对比徽章 -->
+                    <template x-if="getHistoryPriceInfo(bean).isLow">
+                      <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-cafe-berrySoft text-cafe-berry">
+                        史低好价
+                      </span>
+                    </template>
+                  </div>
+                </div>
+
+                <!-- 对比固定原价展示行（划掉原价 + 折扣标签 + 省下金额） -->
+                <template x-if="getDiscountAgainstBean(bean.price, bean.weight, bean)">
+                  <div class="flex items-center gap-1.5 flex-wrap text-[11px] tabular-nums">
+                    <span class="text-cafe-muted">对比原价</span>
+                    <span class="text-cafe-muted/75 line-through" x-text="'¥' + getDiscountAgainstBean(bean.price, bean.weight, bean).originalFormatted"></span>
+                    <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-cafe-sageSoft text-cafe-sage" x-text="getDiscountAgainstBean(bean.price, bean.weight, bean).discountLabel"></span>
+                    <span class="text-cafe-sage font-medium" x-text="'省 ¥' + getDiscountAgainstBean(bean.price, bean.weight, bean).savedFormatted"></span>
+                  </div>
+                </template>
+
+                <!-- 历史最低价对比说明 -->
+                <template x-if="getHistoryPriceInfo(bean).text">
+                  <p
+                    class="text-[11px] tabular-nums"
+                    :class="getHistoryPriceInfo(bean).isLow ? 'text-cafe-berry font-medium' : 'text-cafe-muted'"
+                    x-text="getHistoryPriceInfo(bean).text"
+                  ></p>
+                </template>
+              </div>
+
+              <!-- 风味标签 -->
+              <div class="mt-3 flex flex-wrap gap-1.5" x-show="bean.tags && bean.tags.length > 0">
+                <template x-for="tag in bean.tags" :key="tag">
+                  <span class="text-xs px-2.5 py-0.5 rounded-full bg-cafe-cream/75 text-cafe-muted" x-text="'# ' + tag"></span>
+                </template>
+              </div>
+            </div>
+
+            <!-- 卡片底部：评分、周期与快捷操作 -->
+            <div class="pt-3 border-t border-cafe-border/60 space-y-3">
+              <div class="flex items-center justify-between text-xs text-cafe-muted">
+                <!-- 星级 -->
+                <div class="flex items-center gap-0.5 text-cafe-accent" :aria-label="bean.rating + '星'">
+                  <template x-for="i in 5" :key="i">
+                    <svg class="w-3.5 h-3.5" :class="i <= bean.rating ? 'fill-current' : 'text-cafe-border fill-current'" viewBox="0 0 20 20">
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                    </svg>
+                  </template>
+                </div>
+
+                <!-- 周期状态 -->
+                <div class="flex items-center gap-1.5 tabular-nums">
+                  <svg class="w-3.5 h-3.5 text-cafe-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 7v5l3 2" />
+                  </svg>
+                  <span x-text="getCycleText(bean)"></span>
+                </div>
+              </div>
+
+              <!-- 可展开的购买记录（N 次）区域 -->
+              <div class="pt-1">
+                <button
+                  type="button"
+                  @click="togglePurchaseExpand(bean.id)"
+                  class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-cafe-bg/80 hover:bg-cafe-cream/70 border border-cafe-border/60 text-xs text-cafe-muted hover:text-cafe-ink transition-colors cursor-pointer"
+                >
+                  <span class="flex items-center gap-1.5 font-medium">
+                    <svg class="w-3.5 h-3.5 text-cafe-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                      <line x1="3" y1="6" x2="21" y2="6" />
+                      <path d="M16 10a4 4 0 0 1-8 0" />
+                    </svg>
+                    <span class="tabular-nums" x-text="'购买记录（' + getBeanPurchaseStats(bean).count + ' 次）'"></span>
+                  </span>
+                  <span class="flex items-center gap-1.5 tabular-nums text-[11px]">
+                    <span x-show="getBeanPurchaseStats(bean).count > 0" x-text="'史低 ' + getBeanPurchaseStats(bean).minUnitPrice.toFixed(3) + ' 元/g'"></span>
+                    <svg
+                      class="w-3.5 h-3.5 transition-transform duration-150"
+                      :class="isPurchaseExpanded(bean.id) ? 'rotate-180' : ''"
+                      viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                    >
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </span>
+                </button>
+
+                <!-- 展开的购买明细 -->
+                <div
+                  x-show="isPurchaseExpanded(bean.id)"
+                  x-transition.opacity.duration.150ms
+                  class="mt-2 p-3 rounded-xl bg-cafe-bg/95 border border-cafe-border/70 space-y-2.5"
+                >
+                  <!-- 顶部汇总一行 -->
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pb-2.5 border-b border-cafe-border/60 text-[11px] tabular-nums">
+                    <div>
+                      <p class="text-cafe-muted">历史最低</p>
+                      <p class="font-semibold text-cafe-berry mt-0.5" x-text="getBeanPurchaseStats(bean).minUnitPrice.toFixed(3) + ' 元/g'"></p>
+                    </div>
+                    <div>
+                      <p class="text-cafe-muted">历史均价</p>
+                      <p class="font-semibold text-cafe-ink mt-0.5" x-text="getBeanPurchaseStats(bean).avgUnitPrice.toFixed(3) + ' 元/g'"></p>
+                    </div>
+                    <div>
+                      <p class="text-cafe-muted">累计购入</p>
+                      <p class="font-semibold text-cafe-ink mt-0.5" x-text="getBeanPurchaseStats(bean).totalWeight + 'g'"></p>
+                    </div>
+                    <div>
+                      <p class="text-cafe-muted">累计花费</p>
+                      <p class="font-semibold text-cafe-accent mt-0.5" x-text="'¥' + getBeanPurchaseStats(bean).totalSpent.toFixed(1)"></p>
+                    </div>
+                  </div>
+
+                  <!-- 明细列表（按日期倒序） -->
+                  <div class="space-y-1.5" x-show="getSortedPurchases(bean).length > 0">
+                    <template x-for="pur in getSortedPurchases(bean)" :key="pur.id">
+                      <div class="flex items-start justify-between gap-2 text-xs py-1.5 px-2 rounded-lg bg-cafe-surface/80 border border-cafe-border/50">
+                        <div class="min-w-0 space-y-0.5">
+                          <div class="flex items-center gap-1.5 flex-wrap tabular-nums">
+                            <span class="text-cafe-muted text-[11px]" x-text="pur.date"></span>
+                            <span class="font-medium text-cafe-ink" x-text="pur.weight + 'g'"></span>
+                            <span class="text-cafe-muted" x-text="'¥' + pur.price"></span>
+                            <span class="font-semibold text-cafe-accent" x-text="Number(pur.unitPrice).toFixed(3) + ' 元/g'"></span>
+                            <template x-if="getDiscountAgainstBean(pur.price, pur.weight, bean)">
+                              <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-cafe-sageSoft text-cafe-sage" x-text="getDiscountAgainstBean(pur.price, pur.weight, bean).discountLabel"></span>
+                            </template>
+                            <template x-if="getBeanPurchaseStats(bean).bestPurchaseId === pur.id">
+                              <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-cafe-berrySoft text-cafe-berry">
+                                史低
+                              </span>
+                            </template>
+                          </div>
+                          <p class="text-[11px] text-cafe-muted truncate" x-show="pur.note" x-text="pur.note"></p>
+                        </div>
+                        <button
+                          type="button"
+                          @click="deletePurchase(bean, pur.id)"
+                          title="删除此条购买记录"
+                          aria-label="删除此条购买记录"
+                          class="shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-cafe-muted hover:text-cafe-berry hover:bg-cafe-berrySoft/70 transition-colors cursor-pointer"
+                        >
+                          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18" />
+                            <line x1="6" y1="6" x2="18" y2="18" />
+                          </svg>
+                        </button>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 快捷操作按钮行 -->
+              <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <!-- 状态流转主操作 -->
+                  <template x-if="bean.status === '库存中'">
+                    <button
+                      type="button"
+                      @click="startDrinking(bean)"
+                      class="px-3 py-1.5 rounded-lg text-xs font-medium bg-cafe-sageSoft text-cafe-sage hover:bg-cafe-sage hover:text-white transition-colors cursor-pointer min-h-[38px] sm:min-h-[34px]"
+                    >
+                      开封计时
+                    </button>
+                  </template>
+                  <template x-if="bean.status === '在喝'">
+                    <button
+                      type="button"
+                      @click="markFinished(bean)"
+                      class="px-3 py-1.5 rounded-lg text-xs font-medium bg-cafe-accentSoft text-cafe-accent hover:bg-cafe-accent hover:text-white transition-colors cursor-pointer min-h-[38px] sm:min-h-[34px]"
+                    >
+                      标记喝完
+                    </button>
+                  </template>
+                  <template x-if="bean.status === '已喝完'">
+                    <button
+                      type="button"
+                      @click="reopenBean(bean)"
+                      class="px-3 py-1.5 rounded-lg text-xs font-medium bg-cafe-cream text-cafe-muted hover:text-cafe-ink transition-colors cursor-pointer min-h-[38px] sm:min-h-[34px]"
+                    >
+                      恢复在喝
+                    </button>
+                  </template>
+                  <!-- 入口 A：快速复购按钮 -->
+                  <button
+                    type="button"
+                    @click="openPurchaseModal(bean)"
+                    class="px-3 py-1.5 rounded-lg text-xs font-medium bg-cafe-cream/90 text-cafe-ink hover:bg-cafe-accentSoft hover:text-cafe-accent border border-cafe-border/70 transition-colors cursor-pointer min-h-[38px] sm:min-h-[34px]"
+                  >
+                    + 复购
+                  </button>
+                </div>
+
+                <!-- 编辑 / 删除 -->
+                <div class="flex items-center gap-1">
+                  <button
+                    type="button"
+                    @click="openBeanModal(bean)"
+                    class="px-3 py-1.5 rounded-lg text-xs text-cafe-muted hover:text-cafe-ink hover:bg-cafe-cream/80 transition-colors cursor-pointer min-h-[38px] sm:min-h-[34px]"
+                  >
+                    编辑
+                  </button>
+                  <button
+                    type="button"
+                    @click="confirmDeleteBean(bean)"
+                    class="px-3 py-1.5 rounded-lg text-xs text-cafe-muted hover:text-cafe-berry hover:bg-cafe-berrySoft/70 transition-colors cursor-pointer min-h-[38px] sm:min-h-[34px]"
+                  >
+                    删除
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+        </template>
+      </div>
+    </section>
+
+    <!-- ==================== 视图 B：统计与备份 ==================== -->
+    <section x-show="activeTab === 'stats'" x-transition.opacity.duration.150ms class="space-y-6">
+      <div>
+        <h2 class="text-base sm:text-lg font-semibold">消耗统计与数据备份</h2>
+        <p class="text-xs text-cafe-muted mt-0.5">追踪真实喝豆周期与买豆成本，数据自动保存于本机浏览器</p>
+      </div>
+
+      <!-- 核心统计概览 4 宫格 -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-cafe-surface rounded-2xl p-4 border border-cafe-border/80 shadow-card">
+          <p class="text-xs text-cafe-muted">累计购豆花费</p>
+          <div class="mt-1.5 flex items-baseline gap-0.5">
+            <span class="text-sm text-cafe-muted">¥</span>
+            <span class="text-2xl font-semibold tabular-nums text-cafe-ink" x-text="totalSpent.toFixed(1)"></span>
+          </div>
+          <p class="text-[11px] text-cafe-muted mt-1 tabular-nums" x-text="'共 ' + totalBoughtWeight + 'g · ' + totalPurchaseCount + ' 次购入'"></p>
+        </div>
+
+        <div class="bg-cafe-surface rounded-2xl p-4 border border-cafe-border/80 shadow-card">
+          <p class="text-xs text-cafe-muted">历史平均单克价</p>
+          <div class="mt-1.5 flex items-baseline gap-1">
+            <span class="text-2xl font-semibold tabular-nums text-cafe-accent" x-text="avgPricePerGram"></span>
+            <span class="text-xs text-cafe-muted">元/g</span>
+          </div>
+          <p class="text-[11px] text-cafe-muted mt-1">加权单克均价</p>
+        </div>
+
+        <div class="bg-cafe-surface rounded-2xl p-4 border border-cafe-border/80 shadow-card">
+          <p class="text-xs text-cafe-muted">平均日均消耗</p>
+          <div class="mt-1.5 flex items-baseline gap-1">
+            <span class="text-2xl font-semibold tabular-nums text-cafe-ink" x-text="avgDailyUsageText"></span>
+            <span class="text-xs text-cafe-muted" x-show="avgDailyUsage > 0">g/天</span>
+          </div>
+          <p class="text-[11px] text-cafe-muted mt-1 tabular-nums" x-text="'基于 ' + finishedBeans.length + ' 支已喝完豆'"></p>
+        </div>
+
+        <div class="bg-cafe-surface rounded-2xl p-4 border border-cafe-border/80 shadow-card">
+          <p class="text-xs text-cafe-muted">平均消耗周期</p>
+          <div class="mt-1.5 flex items-baseline gap-1">
+            <span class="text-2xl font-semibold tabular-nums text-cafe-ink" x-text="avgCycleDaysText"></span>
+            <span class="text-xs text-cafe-muted" x-show="avgCycleDays > 0">天</span>
+          </div>
+          <p class="text-[11px] text-cafe-muted mt-1">开封到喝完均长</p>
+        </div>
+      </div>
+
+      <!-- 月度咖啡豆支出对比图 -->
+      <div class="bg-cafe-surface rounded-2xl p-4 sm:p-5 border border-cafe-border/80 shadow-card space-y-4">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <h3 class="text-sm sm:text-base font-semibold text-cafe-ink">月度支出对比</h3>
+            <p class="text-xs text-cafe-muted mt-0.5">按购买记录日期汇总每月实付总金额</p>
+          </div>
+          <!-- 近 6 个月 / 近 12 个月 切换 -->
+          <div class="inline-flex items-center bg-cafe-cream/85 p-0.5 rounded-xl border border-cafe-border/70 text-xs">
+            <button
+              type="button"
+              @click="monthlyChartRange = 6; selectedMonthKey = null"
+              :class="monthlyChartRange === 6 ? 'bg-white text-cafe-ink font-medium shadow-sm' : 'text-cafe-muted hover:text-cafe-ink'"
+              class="px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+            >
+              近 6 个月
+            </button>
+            <button
+              type="button"
+              @click="monthlyChartRange = 12; selectedMonthKey = null"
+              :class="monthlyChartRange === 12 ? 'bg-white text-cafe-ink font-medium shadow-sm' : 'text-cafe-muted hover:text-cafe-ink'"
+              class="px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+            >
+              近 12 个月
+            </button>
+          </div>
+        </div>
+
+        <!-- 月度概览指标 3 宫格 -->
+        <div class="grid grid-cols-3 gap-2 sm:gap-3">
+          <div class="rounded-xl p-2.5 sm:p-3 bg-cafe-bg/90 border border-cafe-border/60 min-w-0">
+            <p class="text-[11px] text-cafe-muted truncate">本月支出</p>
+            <div class="mt-1 flex items-baseline gap-0.5 tabular-nums">
+              <span class="text-xs text-cafe-muted">¥</span>
+              <span class="text-base sm:text-xl font-semibold text-cafe-ink truncate" x-text="formatMoneyShort(monthlySummary.currentMonthSpent)"></span>
+            </div>
+            <p class="text-[11px] text-cafe-muted mt-0.5 tabular-nums truncate" x-text="monthlySummary.currentMonthLabel"></p>
+          </div>
+
+          <div class="rounded-xl p-2.5 sm:p-3 bg-cafe-bg/90 border border-cafe-border/60 min-w-0">
+            <p class="text-[11px] text-cafe-muted truncate">上月支出</p>
+            <div class="mt-1 flex items-baseline gap-0.5 tabular-nums">
+              <span class="text-xs text-cafe-muted">¥</span>
+              <span class="text-base sm:text-xl font-semibold text-cafe-ink truncate" x-text="formatMoneyShort(monthlySummary.lastMonthSpent)"></span>
+            </div>
+            <p
+              class="text-[11px] mt-0.5 tabular-nums font-medium truncate"
+              :class="monthlySummary.momDiff > 0 ? 'text-cafe-berry' : (monthlySummary.momDiff < 0 ? 'text-cafe-sage' : 'text-cafe-muted')"
+              x-text="monthlySummary.momText"
+            ></p>
+          </div>
+
+          <div class="rounded-xl p-2.5 sm:p-3 bg-cafe-bg/90 border border-cafe-border/60 min-w-0">
+            <p class="text-[11px] text-cafe-muted truncate">月均支出</p>
+            <div class="mt-1 flex items-baseline gap-0.5 tabular-nums">
+              <span class="text-xs text-cafe-muted">¥</span>
+              <span class="text-base sm:text-xl font-semibold text-cafe-accent truncate" x-text="formatMoneyShort(monthlySummary.avgActiveMonthSpent)"></span>
+            </div>
+            <p class="text-[11px] text-cafe-muted mt-0.5 tabular-nums truncate" x-text="monthlySummary.activeMonthCount > 0 ? ('按 ' + monthlySummary.activeMonthCount + ' 个有支出月') : '暂无支出记录'"></p>
+          </div>
+        </div>
+
+        <!-- 柱状图主体（支持鼠标悬停与点击查看明细） -->
+        <div class="pt-2">
+          <div class="overflow-x-auto scroll-touch pb-1">
+            <div :class="monthlyChartRange === 12 ? 'min-w-[540px]' : 'min-w-0'">
+              <!-- 图表绘图区 -->
+              <div class="relative h-48 pt-6 pb-1 px-1">
+                <!-- 背景参考虚线 -->
+                <div class="pointer-events-none absolute inset-x-1 top-6 bottom-1 flex flex-col justify-between">
+                  <div class="border-t border-dashed border-cafe-border/60 w-full"></div>
+                  <div class="border-t border-dashed border-cafe-border/50 w-full"></div>
+                  <div class="border-t border-dashed border-cafe-border/50 w-full"></div>
+                  <div class="border-t border-cafe-border/90 w-full"></div>
+                </div>
+
+                <!-- 柱子列 -->
+                <div
+                  class="relative z-10 h-full grid items-end gap-1.5 sm:gap-2.5"
+                  :class="monthlyChartRange === 12 ? 'grid-cols-12' : 'grid-cols-6'"
+                >
+                  <template x-for="m in monthlyChartData" :key="m.key">
+                    <button
+                      type="button"
+                      @mouseenter="hoveredMonthKey = m.key"
+                      @mouseleave="hoveredMonthKey = null"
+                      @click="selectedMonthKey = (selectedMonthKey === m.key ? null : m.key)"
+                      class="group h-full flex flex-col items-center justify-end focus:outline-none cursor-pointer"
+                      :aria-label="m.fullLabel + ' 支出 ¥' + formatMoneyShort(m.spent)"
+                    >
+                      <!-- 柱顶金额 -->
+                      <span
+                        class="text-[10px] sm:text-[11px] tabular-nums mb-1 transition-colors leading-none"
+                        :class="(activeMonthDetail && activeMonthDetail.key === m.key)
+                          ? 'text-cafe-ink font-semibold'
+                          : (m.spent > 0 ? 'text-cafe-muted group-hover:text-cafe-ink' : 'text-cafe-muted/60')"
+                        x-text="'¥' + formatMoneyCompact(m.spent)"
+                      ></span>
+
+                      <!-- 柱体容器 -->
+                      <div class="w-full flex-1 flex items-end justify-center">
+                        <div
+                          class="w-full max-w-[36px] rounded-t-lg transition-all duration-300"
+                          :class="[
+                            m.isCurrent ? 'bg-cafe-ink' : 'bg-cafe-accent',
+                            (activeMonthDetail && activeMonthDetail.key === m.key) ? 'ring-2 ring-cafe-accent/40 opacity-100' : (m.spent > 0 ? 'opacity-90 group-hover:opacity-100' : 'opacity-0')
+                          ]"
+                          :style="'height:' + m.heightPct + '%;' + (m.spent > 0 ? 'min-height: 6px;' : 'height: 0px;')"
+                        ></div>
+                      </div>
+                    </button>
+                  </template>
+                </div>
+              </div>
+
+              <!-- X 轴月份标签 -->
+              <div
+                class="grid gap-1.5 sm:gap-2.5 px-1 mt-1.5"
+                :class="monthlyChartRange === 12 ? 'grid-cols-12' : 'grid-cols-6'"
+              >
+                <template x-for="m in monthlyChartData" :key="'lbl-' + m.key">
+                  <div
+                    class="text-center text-[11px] tabular-nums truncate"
+                    :class="m.isCurrent ? 'text-cafe-ink font-semibold' : 'text-cafe-muted'"
+                    x-text="m.shortLabel"
+                  ></div>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <!-- 交互详情条（悬停或点击某月展示笔数与总克重） -->
+          <div class="mt-3 px-3.5 py-2.5 rounded-xl bg-cafe-bg/95 border border-cafe-border/70 flex items-center justify-between gap-2 flex-wrap text-xs">
+            <template x-if="activeMonthDetail">
+              <div class="flex items-center justify-between gap-2 flex-wrap w-full tabular-nums">
+                <div class="flex items-center gap-2">
+                  <span
+                    class="w-2 h-2 rounded-full shrink-0"
+                    :class="activeMonthDetail.isCurrent ? 'bg-cafe-ink' : 'bg-cafe-accent'"
+                  ></span>
+                  <span class="font-semibold text-cafe-ink" x-text="activeMonthDetail.fullLabel"></span>
+                  <span x-show="activeMonthDetail.isCurrent" class="text-[10px] px-1.5 py-0.5 rounded bg-cafe-cream text-cafe-muted">本月</span>
+                </div>
+                <div class="text-cafe-muted">
+                  <template x-if="activeMonthDetail.count > 0">
+                    <span>
+                      支出 <strong class="text-cafe-ink" x-text="'¥' + formatMoneyShort(activeMonthDetail.spent)"></strong>
+                      · 购入 <strong class="text-cafe-ink" x-text="activeMonthDetail.count"></strong> 笔
+                      · 共 <strong class="text-cafe-accent" x-text="activeMonthDetail.weight + 'g'"></strong>
+                    </span>
+                  </template>
+                  <template x-if="activeMonthDetail.count === 0">
+                    <span>当月无购豆支出记录</span>
+                  </template>
+                </div>
+              </div>
+            </template>
+            <template x-if="!activeMonthDetail">
+              <span class="text-cafe-muted">悬停或点击任意月份柱子，查看该月购入笔数与总克重</span>
+            </template>
+          </div>
+
+          <!-- 无日期旧记录兜底提示 -->
+          <template x-if="monthlySummary.undatedCount > 0">
+            <p class="mt-2 text-[11px] text-cafe-muted tabular-nums">
+              注：另有 <span x-text="monthlySummary.undatedCount"></span> 条未填写购买日期的旧记录（共 ¥<span x-text="formatMoneyShort(monthlySummary.undatedSpent)"></span>）未归入具体月份，已完整计入上方累计花费。
+            </p>
+          </template>
+        </div>
+      </div>
+
+      <!-- 买豆克重赏味期参考建议 -->
+      <template x-if="avgDailyUsage > 0">
+        <div class="rounded-2xl p-4 sm:p-5 bg-cafe-accentSoft/70 border border-cafe-accent/25 flex items-start gap-3">
+          <div class="w-8 h-8 rounded-xl bg-cafe-accent text-white flex items-center justify-center shrink-0 mt-0.5">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
+          </div>
+          <div class="text-xs sm:text-sm space-y-1">
+            <p class="font-semibold text-cafe-ink">购豆克重参考（按你当前日均 <span class="tabular-nums text-cafe-accent" x-text="avgDailyUsage.toFixed(1)"></span> g/天）</p>
+            <p class="text-cafe-muted leading-relaxed tabular-nums">
+              买 <strong class="text-cafe-ink">200g</strong> 约需 <strong class="text-cafe-ink" x-text="Math.round(200 / avgDailyUsage)"></strong> 天喝完；
+              买 <strong class="text-cafe-ink">454g（1磅）</strong> 约需 <strong class="text-cafe-ink" x-text="Math.round(454 / avgDailyUsage)"></strong> 天喝完。
+              <span x-text="Math.round(454 / avgDailyUsage) > 35 ? '建议单品豆优先选 200~250g 装，避免放过最佳赏味期。' : '你的消耗速度较快，口粮豆买 454g 装也能在赏味期内喝完。'"></span>
+            </p>
+          </div>
+        </div>
+      </template>
+
+      <!-- 已喝完豆子消耗周期明细 -->
+      <div class="bg-cafe-surface rounded-2xl p-5 border border-cafe-border/80 shadow-card space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm sm:text-base font-semibold">已喝完豆子消耗周期明细</h3>
+          <span class="text-xs text-cafe-muted tabular-nums" x-text="finishedBeans.length + ' 支已喝完'"></span>
+        </div>
+
+        <template x-if="finishedBeans.length === 0">
+          <div class="py-8 text-center text-xs sm:text-sm text-cafe-muted border border-dashed border-cafe-border rounded-xl">
+            暂无已喝完的豆子记录，在「豆单」页点击「标记喝完」后将自动计入消耗周期统计。
+          </div>
+        </template>
+
+        <template x-if="finishedBeans.length > 0">
+          <div class="divide-y divide-cafe-border/60">
+            <template x-for="bean in finishedBeans" :key="bean.id">
+              <div class="py-3.5 first:pt-0 last:pb-0 space-y-2">
+                <div class="flex items-start justify-between gap-4 flex-wrap">
+                  <div class="min-w-0">
+                    <p class="text-sm font-medium text-cafe-ink break-words" x-text="bean.brand + ' · ' + bean.name"></p>
+                    <p class="text-xs text-cafe-muted mt-0.5 tabular-nums" x-text="bean.openDate + ' 至 ' + bean.finishDate + ' · ' + bean.weight + 'g · ¥' + bean.price + ' (' + formatPricePerGram(bean) + ' 元/g)'"></p>
+                  </div>
+                  <div class="flex items-center gap-4 text-right tabular-nums shrink-0">
+                    <div>
+                      <p class="text-[11px] text-cafe-muted">消耗周期</p>
+                      <p class="text-sm font-semibold text-cafe-ink" x-text="getCycleDays(bean) + ' 天'"></p>
+                    </div>
+                    <div>
+                      <p class="text-[11px] text-cafe-muted">日均消耗</p>
+                      <p class="text-sm font-semibold text-cafe-accent" x-text="getDailyUsage(bean) + ' g/天'"></p>
+                    </div>
+                  </div>
+                </div>
+                <!-- 消耗速度可视化条 -->
+                <div class="h-1.5 w-full rounded-full bg-cafe-cream overflow-hidden">
+                  <div
+                    class="h-full rounded-full bg-cafe-accent/80 transition-all duration-300"
+                    :style="'width:' + getDailyUsageBarWidth(bean) + '%'"
+                  ></div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
+
+      <!-- 本地数据备份与恢复 -->
+      <div class="bg-cafe-surface rounded-2xl p-5 border border-cafe-border/80 shadow-card space-y-4">
+        <div class="flex items-start justify-between gap-3 flex-wrap">
+          <div>
+            <h3 class="text-sm sm:text-base font-semibold">本地数据备份与恢复</h3>
+            <p class="text-xs text-cafe-muted mt-1 leading-relaxed">
+              数据实时自动保存在当前浏览器 <code class="px-1 py-0.5 rounded bg-cafe-cream text-cafe-ink">localStorage</code> 中（当前共
+              <span class="font-medium text-cafe-ink tabular-nums" x-text="beans.length"></span> 支豆单、
+              <span class="font-medium text-cafe-ink tabular-nums" x-text="totalPurchaseCount"></span> 条购买记录）。换设备或清理浏览器缓存前请先导出 JSON 备份。
+            </p>
+          </div>
+          <span x-show="lastSavedAt" class="text-[11px] px-2.5 py-1 rounded-full bg-cafe-sageSoft text-cafe-sage tabular-nums shrink-0" x-text="'已自动保存 ' + lastSavedAt"></span>
+        </div>
+
+        <!-- 导入错误提示 -->
+        <template x-if="importError">
+          <div class="p-3 rounded-xl bg-cafe-berrySoft text-cafe-berry text-xs font-medium" x-text="importError"></div>
+        </template>
+
+        <!-- 隐藏的文件选择框 -->
+        <input
+          type="file"
+          x-ref="jsonFileInput"
+          accept=".json,application/json"
+          @change="handleImportFile($event)"
+          class="hidden"
+        />
+
+        <div class="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            @click="exportJson()"
+            class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-medium bg-cafe-ink hover:bg-cafe-accent text-white transition-colors cursor-pointer min-h-[42px]"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>导出 JSON 备份</span>
+          </button>
+
+          <button
+            type="button"
+            @click="$refs.jsonFileInput.click()"
+            class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-medium bg-cafe-cream hover:bg-cafe-accentSoft text-cafe-ink hover:text-cafe-accent border border-cafe-border transition-colors cursor-pointer min-h-[42px]"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span>导入 JSON 恢复</span>
+          </button>
+
+          <button
+            type="button"
+            @click="confirmActionType = 'resetSample'"
+            class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-cafe-muted hover:text-cafe-ink bg-cafe-bg hover:bg-cafe-cream border border-cafe-border/80 transition-colors cursor-pointer min-h-[42px]"
+          >
+            重置示例数据
+          </button>
+
+          <button
+            type="button"
+            @click="confirmActionType = 'clearAll'"
+            class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-cafe-berry hover:bg-cafe-berrySoft border border-cafe-berry/25 transition-colors cursor-pointer min-h-[42px]"
+          >
+            清空全部数据
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 移动端底部固定导航栏 -->
+  <nav
+    class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-cafe-surface/95 backdrop-blur-md border-t border-cafe-border shadow-nav pb-[env(safe-area-inset-bottom)]"
+    aria-label="移动端底部导航"
+  >
+    <div class="grid grid-cols-2 h-16 max-w-md mx-auto">
+      <template x-for="tab in tabs" :key="tab.id">
+        <button
+          type="button"
+          @click="activeTab = tab.id"
+          :class="activeTab === tab.id ? 'text-cafe-accent' : 'text-cafe-muted'"
+          class="flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors"
+        >
+          <span x-html="tab.icon" class="w-5 h-5"></span>
+          <span class="text-[11px] font-medium" x-text="tab.label"></span>
+        </button>
+      </template>
+    </div>
+  </nav>
+
+  <!-- ==================== 豆单新建 / 编辑弹窗 ==================== -->
+  <div
+    x-show="beanModalOpen"
+    x-transition.opacity.duration.150ms
+    @keydown.escape.window="closeBeanModal()"
+    class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-cafe-ink/45 backdrop-blur-[2px] p-0 sm:p-4"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div
+      @click.outside="closeBeanModal()"
+      class="w-full sm:max-w-lg bg-cafe-surface rounded-t-3xl sm:rounded-2xl shadow-xl border border-cafe-border/80 max-h-[92vh] flex flex-col overflow-hidden"
+    >
+      <!-- 弹窗顶部 -->
+      <div class="px-5 py-4 border-b border-cafe-border/70 flex items-center justify-between shrink-0">
+        <h3 class="text-base font-semibold text-cafe-ink" x-text="editingBeanId ? '编辑咖啡豆' : '新增咖啡豆'"></h3>
+        <button
+          type="button"
+          @click="closeBeanModal()"
+          class="w-10 h-10 -mr-1.5 rounded-full flex items-center justify-center text-cafe-muted hover:text-cafe-ink hover:bg-cafe-cream transition-colors cursor-pointer"
+          aria-label="关闭弹窗"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 表单主体 -->
+      <form @submit.prevent="saveBean()" class="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4 overflow-y-auto scroll-touch">
+        <!-- 入口 B：新增弹窗顶部快速选择已有豆子（复购免重填） -->
+        <template x-if="!editingBeanId && beans.length > 0">
+          <div class="p-3.5 rounded-xl bg-cafe-accentSoft/70 border border-cafe-accent/30 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-xs font-semibold text-cafe-ink">快速选择已有豆子（复购免重填）</label>
+              <span class="text-[11px] text-cafe-accent">自动切至复购模式</span>
+            </div>
+            <select
+              @change="onQuickRepurchaseSelect($event)"
+              class="w-full px-3 py-2 rounded-lg bg-cafe-surface border border-cafe-border text-xs sm:text-sm text-cafe-ink focus:outline-none focus:border-cafe-accent cursor-pointer"
+            >
+              <option value="">-- 若是复购已记录的豆子，点此直接选择 --</option>
+              <template x-for="b in beans" :key="b.id">
+                <option :value="b.id" x-text="b.brand + ' · ' + b.name + '（' + b.process + ' / 史低 ' + getBeanPurchaseStats(b).minUnitPrice.toFixed(3) + ' 元/g）'"></option>
+              </template>
+            </select>
+          </div>
+        </template>
+
+        <!-- 错误提示 -->
+        <template x-if="beanFormError">
+          <div class="p-3 rounded-xl bg-cafe-berrySoft text-cafe-berry text-xs font-medium" x-text="beanFormError"></div>
+        </template>
+
+        <!-- 品牌 & 豆名 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-medium text-cafe-muted mb-1">品牌 / 烘焙商 <span class="text-cafe-berry">*</span></label>
+            <input
+              type="text"
+              x-model.trim="beanForm.brand"
+              placeholder="如：乔治队长、启程拓殖"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink focus:outline-none focus:border-cafe-accent"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-cafe-muted mb-1">豆名 <span class="text-cafe-berry">*</span></label>
+            <input
+              type="text"
+              x-model.trim="beanForm.name"
+              placeholder="如：瑰夏 1931 SOE"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink focus:outline-none focus:border-cafe-accent"
+            />
+          </div>
+        </div>
+
+        <!-- 处理法 & 烘焙度 -->
+        <div class="grid grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-medium text-cafe-muted mb-1">处理法</label>
+            <select
+              x-model="beanForm.process"
+              class="w-full px-3 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink focus:outline-none focus:border-cafe-accent"
+            >
+              <template x-for="proc in processOptions" :key="proc">
+                <option :value="proc" x-text="proc"></option>
+              </template>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-cafe-muted mb-1">烘焙度</label>
+            <select
+              x-model="beanForm.roast"
+              class="w-full px-3 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink focus:outline-none focus:border-cafe-accent"
+            >
+              <template x-for="r in roastOptions" :key="r">
+                <option :value="r" x-text="r"></option>
+              </template>
+            </select>
+          </div>
+        </div>
+
+        <!-- 净重 & 实付价 -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-cafe-muted mb-1">净重 (g) <span class="text-cafe-berry">*</span></label>
+            <input
+              type="number"
+              step="any"
+              min="1"
+              inputmode="decimal"
+              x-model="beanForm.weight"
+              placeholder="200"
+              class="w-full px-3 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink tabular-nums focus:outline-none focus:border-cafe-accent"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-cafe-muted mb-1">实付价 (元) <span class="text-cafe-berry">*</span></label>
+            <input
+              type="number"
+              step="any"
+              min="0"
+              inputmode="decimal"
+              x-model="beanForm.price"
+              placeholder="98"
+              class="w-full px-3 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink tabular-nums focus:outline-none focus:border-cafe-accent"
+            />
+          </div>
+        </div>
+
+        <!-- 固定官方原价、原价基准克重、历史最低价 -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-cafe-muted mb-1">固定原价 (元)</label>
+            <input
+              type="number"
+              step="any"
+              min="0"
+              inputmode="decimal"
+              x-model="beanForm.originalPrice"
+              placeholder="选填，如 45"
+              class="w-full px-3 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink tabular-nums focus:outline-none focus:border-cafe-accent"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-cafe-muted mb-1">原价克重 (g)</label>
+            <input
+              type="number"
+              step="any"
+              min="1"
+              inputmode="decimal"
+              x-model="beanForm.originalWeight"
+              :placeholder="beanForm.weight ? ('默认 ' + beanForm.weight) : '默认同净重'"
+              class="w-full px-3 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink tabular-nums focus:outline-none focus:border-cafe-accent"
+            />
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-xs font-medium text-cafe-muted mb-1">历史最低 (元)</label>
+            <input
+              type="number"
+              step="any"
+              min="0"
+              inputmode="decimal"
+              x-model="beanForm.historyBestPrice"
+              placeholder="选填"
+              class="w-full px-3 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink tabular-nums focus:outline-none focus:border-cafe-accent"
+            />
+          </div>
+        </div>
+
+        <!-- 实时单克价 & 性价比 & 折扣 & 史低预览条 -->
+        <div class="p-3 rounded-xl bg-cafe-cream/70 border border-cafe-border/80 space-y-1.5 text-xs">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span class="text-cafe-muted">自动计算：</span>
+              <span class="font-semibold text-sm text-cafe-ink tabular-nums" x-text="formPreviewPricePerGram + ' 元/g'"></span>
+              <span
+                x-show="Number(beanForm.weight) > 0"
+                class="px-2 py-0.5 rounded-md font-medium"
+                :class="getCostTier(beanForm).cls"
+                x-text="getCostTier(beanForm).label"
+              ></span>
+            </div>
+            <template x-if="getHistoryPriceInfo(beanForm).text">
+              <span
+                class="tabular-nums"
+                :class="getHistoryPriceInfo(beanForm).isLow ? 'text-cafe-berry font-medium' : 'text-cafe-muted'"
+                x-text="getHistoryPriceInfo(beanForm).isLow ? '★ 史低好价' : getHistoryPriceInfo(beanForm).text"
+              ></span>
+            </template>
+          </div>
+          <template x-if="getDiscountAgainstBean(beanForm.price, beanForm.weight, beanForm)">
+            <p class="text-cafe-sage font-medium tabular-nums" x-text="'对比固定原价：' + getDiscountAgainstBean(beanForm.price, beanForm.weight, beanForm).previewText"></p>
+          </template>
+        </div>
+
+        <!-- 状态 & 日期 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-cafe-muted mb-1">状态</label>
+            <select
+              x-model="beanForm.status"
+              @change="onFormStatusChange()"
+              class="w-full px-3 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink focus:outline-none focus:border-cafe-accent"
+            >
+              <option value="库存中">库存中</option>
+              <option value="在喝">在喝</option>
+              <option value="已喝完">已喝完</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-cafe-muted mb-1">开封日期</label>
+            <input
+              type="date"
+              x-model="beanForm.openDate"
+              class="w-full px-3 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink tabular-nums focus:outline-none focus:border-cafe-accent"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-cafe-muted mb-1">喝完日期</label>
+            <input
+              type="date"
+              x-model="beanForm.finishDate"
+              :disabled="beanForm.status !== '已喝完'"
+              class="w-full px-3 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink tabular-nums focus:outline-none focus:border-cafe-accent disabled:opacity-45"
+            />
+          </div>
+        </div>
+
+        <!-- 自我评价星级 -->
+        <div>
+          <label class="block text-xs font-medium text-cafe-muted mb-1.5">自我评价</label>
+          <div class="flex items-center gap-1.5">
+            <template x-for="star in 5" :key="star">
+              <button
+                type="button"
+                @click="beanForm.rating = star"
+                class="p-1 rounded-lg hover:bg-cafe-cream transition-colors cursor-pointer"
+                :aria-label="star + '星'"
+              >
+                <svg class="w-6 h-6 transition-colors" :class="star <= beanForm.rating ? 'text-cafe-accent fill-current' : 'text-cafe-border fill-current'" viewBox="0 0 20 20">
+                  <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                </svg>
+              </button>
+            </template>
+            <span class="text-xs text-cafe-muted ml-2 tabular-nums" x-text="beanForm.rating + ' / 5 星'"></span>
+          </div>
+        </div>
+
+        <!-- 风味标签 -->
+        <div>
+          <label class="block text-xs font-medium text-cafe-muted mb-1">风味标签 / 备注（逗号或空格分隔）</label>
+          <input
+            type="text"
+            x-model="beanForm.tagsText"
+            placeholder="如：茉莉花, 白桃, 明亮酸质, 口粮豆"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink focus:outline-none focus:border-cafe-accent"
+          />
+        </div>
+
+        <!-- 底部按钮 -->
+        <div class="pt-2 flex items-center justify-end gap-2.5">
+          <button
+            type="button"
+            @click="closeBeanModal()"
+            class="px-4 py-2.5 rounded-xl text-sm font-medium text-cafe-muted hover:text-cafe-ink bg-cafe-cream/80 hover:bg-cafe-cream transition-colors cursor-pointer"
+          >
+            取消
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-xl text-sm font-medium text-white bg-cafe-ink hover:bg-cafe-accent transition-colors cursor-pointer shadow-sm"
+            x-text="editingBeanId ? '保存修改' : '确认添加'"
+          ></button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 删除确认弹窗 ==================== -->
+  <div
+    x-show="deleteTargetBean !== null"
+    x-transition.opacity.duration.150ms
+    @keydown.escape.window="deleteTargetBean = null"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-cafe-ink/45 backdrop-blur-[2px] p-4"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div @click.outside="deleteTargetBean = null" class="w-full max-w-sm bg-cafe-surface rounded-2xl p-5 shadow-xl border border-cafe-border space-y-4">
+      <div>
+        <h3 class="text-base font-semibold text-cafe-ink">确认删除这支豆子？</h3>
+        <p class="text-xs text-cafe-muted mt-1.5 leading-relaxed" x-show="deleteTargetBean">
+          将删除「<span class="font-medium text-cafe-ink" x-text="deleteTargetBean ? (deleteTargetBean.brand + ' · ' + deleteTargetBean.name) : ''"></span>」，此操作无法撤销。
+        </p>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button
+          type="button"
+          @click="deleteTargetBean = null"
+          class="px-4 py-2 rounded-xl text-xs font-medium bg-cafe-cream text-cafe-muted hover:text-cafe-ink cursor-pointer"
+        >
+          取消
+        </button>
+        <button
+          type="button"
+          @click="executeDeleteBean()"
+          class="px-4 py-2 rounded-xl text-xs font-medium bg-cafe-berry text-white hover:opacity-90 cursor-pointer"
+        >
+          确认删除
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 清空 / 重置数据确认弹窗 ==================== -->
+  <div
+    x-show="confirmActionType !== ''"
+    x-transition.opacity.duration.150ms
+    @keydown.escape.window="confirmActionType = ''"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-cafe-ink/45 backdrop-blur-[2px] p-4"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div @click.outside="confirmActionType = ''" class="w-full max-w-sm bg-cafe-surface rounded-2xl p-5 shadow-xl border border-cafe-border space-y-4">
+      <div>
+        <h3 class="text-base font-semibold text-cafe-ink" x-text="confirmActionType === 'clearAll' ? '确认清空全部数据？' : '确认重置为示例数据？'"></h3>
+        <p class="text-xs text-cafe-muted mt-1.5 leading-relaxed" x-text="confirmActionType === 'clearAll' ? '将清空所有咖啡豆与购买记录（建议先导出 JSON 备份），方便从零开始记录你的个人豆单。' : '将用预置的 3 支示例豆单覆盖当前数据。'"></p>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button
+          type="button"
+          @click="confirmActionType = ''"
+          class="px-4 py-2 rounded-xl text-xs font-medium bg-cafe-cream text-cafe-muted hover:text-cafe-ink cursor-pointer"
+        >
+          取消
+        </button>
+        <button
+          type="button"
+          @click="executeDataAction()"
+          class="px-4 py-2 rounded-xl text-xs font-medium text-white cursor-pointer"
+          :class="confirmActionType === 'clearAll' ? 'bg-cafe-berry hover:opacity-90' : 'bg-cafe-ink hover:bg-cafe-accent'"
+          x-text="confirmActionType === 'clearAll' ? '确认清空' : '确认重置'"
+        ></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 快速复购弹窗 ==================== -->
+  <div
+    x-show="purchaseModalOpen"
+    x-transition.opacity.duration.150ms
+    @keydown.escape.window="closePurchaseModal()"
+    class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-cafe-ink/45 backdrop-blur-[2px] p-0 sm:p-4"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div
+      @click.outside="closePurchaseModal()"
+      class="w-full sm:max-w-md bg-cafe-surface rounded-t-3xl sm:rounded-2xl shadow-xl border border-cafe-border/80 max-h-[92vh] flex flex-col overflow-hidden"
+    >
+      <!-- 弹窗顶部 -->
+      <div class="px-5 py-4 border-b border-cafe-border/70 flex items-center justify-between shrink-0">
+        <div class="min-w-0">
+          <h3 class="text-base font-semibold text-cafe-ink">快速复购记一笔</h3>
+          <p class="text-xs text-cafe-muted mt-0.5 truncate" x-show="purchaseTargetBean" x-text="purchaseTargetBean ? (purchaseTargetBean.brand + ' · ' + purchaseTargetBean.name) : ''"></p>
+        </div>
+        <button
+          type="button"
+          @click="closePurchaseModal()"
+          class="w-10 h-10 -mr-1.5 rounded-full flex items-center justify-center text-cafe-muted hover:text-cafe-ink hover:bg-cafe-cream transition-colors cursor-pointer shrink-0"
+          aria-label="关闭弹窗"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 复购精简表单 -->
+      <form @submit.prevent="savePurchase()" class="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4 overflow-y-auto scroll-touch">
+        <template x-if="purchaseFormError">
+          <div class="p-3 rounded-xl bg-cafe-berrySoft text-cafe-berry text-xs font-medium" x-text="purchaseFormError"></div>
+        </template>
+
+        <!-- 固定原价只读提示行 -->
+        <div class="px-3 py-2 rounded-xl bg-cafe-bg/90 border border-cafe-border/70 flex items-center justify-between gap-2 text-xs">
+          <template x-if="purchaseTargetBean && getBeanOriginalInfo(purchaseTargetBean)">
+            <span class="text-cafe-ink tabular-nums" x-text="getBeanOriginalInfo(purchaseTargetBean).summaryText"></span>
+          </template>
+          <template x-if="!purchaseTargetBean || !getBeanOriginalInfo(purchaseTargetBean)">
+            <span class="text-cafe-muted">未设固定原价，可在「编辑」中补充</span>
+          </template>
+        </div>
+
+        <!-- 购买日期 -->
+        <div>
+          <label class="block text-xs font-medium text-cafe-muted mb-1">购买日期</label>
+          <input
+            type="date"
+            x-model="purchaseForm.date"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink tabular-nums focus:outline-none focus:border-cafe-accent"
+          />
+        </div>
+
+        <!-- 净重 & 实付价 -->
+        <div class="grid grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-medium text-cafe-muted mb-1">净重 (g) <span class="text-cafe-berry">*</span></label>
+            <input
+              type="number"
+              step="any"
+              min="1"
+              inputmode="decimal"
+              x-model="purchaseForm.weight"
+              placeholder="200"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink tabular-nums focus:outline-none focus:border-cafe-accent"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-cafe-muted mb-1">实付价 (元) <span class="text-cafe-berry">*</span></label>
+            <input
+              type="number"
+              step="any"
+              min="0"
+              inputmode="decimal"
+              x-model="purchaseForm.price"
+              :placeholder="purchaseTargetBean ? ('上次 ¥' + purchaseTargetBean.price) : '98'"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink tabular-nums focus:outline-none focus:border-cafe-accent"
+            />
+          </div>
+        </div>
+
+        <!-- 购买备注 -->
+        <div>
+          <label class="block text-xs font-medium text-cafe-muted mb-1">购买备注（选填）</label>
+          <input
+            type="text"
+            x-model.trim="purchaseForm.note"
+            placeholder="如：双11凑单、满20-10券、250g×2装"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-cafe-bg border border-cafe-border text-sm text-cafe-ink focus:outline-none focus:border-cafe-accent"
+          />
+        </div>
+
+        <!-- 可选：同步更新豆子状态 -->
+        <div>
+          <label class="block text-xs font-medium text-cafe-muted mb-1.5">豆子状态更新</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              @click="purchaseForm.updateStatus = 'keep'"
+              :class="purchaseForm.updateStatus === 'keep' ? 'bg-cafe-ink text-white font-medium' : 'bg-cafe-bg text-cafe-muted border border-cafe-border'"
+              class="py-2 rounded-xl text-xs transition-colors cursor-pointer"
+            >
+              保持当前
+            </button>
+            <button
+              type="button"
+              @click="purchaseForm.updateStatus = '库存中'"
+              :class="purchaseForm.updateStatus === '库存中' ? 'bg-cafe-ink text-white font-medium' : 'bg-cafe-bg text-cafe-muted border border-cafe-border'"
+              class="py-2 rounded-xl text-xs transition-colors cursor-pointer"
+            >
+              设为库存中
+            </button>
+            <button
+              type="button"
+              @click="purchaseForm.updateStatus = '在喝'"
+              :class="purchaseForm.updateStatus === '在喝' ? 'bg-cafe-ink text-white font-medium' : 'bg-cafe-bg text-cafe-muted border border-cafe-border'"
+              class="py-2 rounded-xl text-xs transition-colors cursor-pointer"
+            >
+              直接开封喝
+            </button>
+          </div>
+        </div>
+
+        <!-- 实时折算单克价 & 历史最低价对比条 -->
+        <div class="p-3.5 rounded-xl bg-cafe-cream/75 border border-cafe-border/80 space-y-1.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-xs text-cafe-muted">本次折算：</span>
+              <span class="text-lg font-semibold text-cafe-ink tabular-nums" x-text="purchasePreviewInfo.unitPriceText"></span>
+              <span class="text-xs text-cafe-muted">元/g</span>
+            </div>
+            <template x-if="purchasePreviewInfo.badge">
+              <span
+                class="text-xs font-medium px-2.5 py-0.5 rounded-full"
+                :class="purchasePreviewInfo.badgeClass"
+                x-text="purchasePreviewInfo.badge"
+              ></span>
+            </template>
+          </div>
+          <p
+            class="text-xs tabular-nums"
+            :class="purchasePreviewInfo.isLow ? 'text-cafe-berry font-medium' : 'text-cafe-muted'"
+            x-text="purchasePreviewInfo.compareText"
+          ></p>
+          <template x-if="purchaseTargetBean && getDiscountAgainstBean(purchaseForm.price, purchaseForm.weight, purchaseTargetBean)">
+            <p class="text-xs text-cafe-sage font-medium tabular-nums" x-text="'对比原价：' + getDiscountAgainstBean(purchaseForm.price, purchaseForm.weight, purchaseTargetBean).previewText"></p>
+          </template>
+        </div>
+
+        <!-- 底部按钮 -->
+        <div class="pt-1 flex items-center justify-end gap-2.5">
+          <button
+            type="button"
+            @click="closePurchaseModal()"
+            class="px-4 py-2.5 rounded-xl text-sm font-medium text-cafe-muted hover:text-cafe-ink bg-cafe-cream/80 hover:bg-cafe-cream transition-colors cursor-pointer"
+          >
+            取消
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-xl text-sm font-medium text-white bg-cafe-ink hover:bg-cafe-accent transition-colors cursor-pointer shadow-sm"
+          >
+            保存复购记录
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 轻量 Toast 提示 -->
+  <div
+    x-show="toastMessage"
+    x-transition.opacity.duration.200ms
+    class="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-cafe-ink text-cafe-bg text-xs sm:text-sm font-medium shadow-lg pointer-events-none"
+    x-text="toastMessage"
+  ></div>
+
+  <script>
+    function coffeeApp() {
+      return {
+        activeTab: 'beans',
+        tabs: [
+          {
+            id: 'beans',
+            label: '豆单',
+            icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C7.5 3 4 7 4 12s3.5 9 8 9 8-4 8-9-3.5-9-8-9Z"/><path d="M12 3c-1.8 3.2-1.8 6.8 0 9s1.8 5.8 0 9"/></svg>`
+          },
+          {
+            id: 'stats',
+            label: '统计/备份',
+            icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-6"/></svg>`
+          }
+        ],
+
+        // 筛选与排序状态
+        beanFilterStatus: '全部',
+        beanFilterProcess: '全部',
+        beanSortBy: 'latestOpen',
+        statusFilterOptions: ['全部', '在喝', '库存中', '已喝完'],
+        processOptions: ['水洗', '日晒', '蜜处理', '厌氧', '拼配'],
+        roastOptions: ['浅', '中浅', '中', '中深', '深'],
+
+        // 豆单弹窗与删除状态
+        beanModalOpen: false,
+        editingBeanId: null,
+        beanFormError: '',
+        deleteTargetBean: null,
+        beanForm: {
+          brand: '',
+          name: '',
+          process: '水洗',
+          roast: '浅',
+          weight: 200,
+          price: '',
+          originalPrice: '',
+          originalWeight: '',
+          historyBestPrice: '',
+          status: '库存中',
+          openDate: '',
+          finishDate: '',
+          rating: 4,
+          tagsText: ''
+        },
+
+        // 快速复购与购买记录展开状态
+        expandedPurchaseBeanIds: {},
+        purchaseModalOpen: false,
+        purchaseTargetBeanId: null,
+        purchaseFormError: '',
+        purchaseForm: {
+          date: '',
+          weight: 200,
+          price: '',
+          note: '',
+          updateStatus: 'keep'
+        },
+
+        // 月度支出对比图状态
+        monthlyChartRange: 6,
+        hoveredMonthKey: null,
+        selectedMonthKey: null,
+
+        // 持久化与导入导出状态
+        storageKey: 'beanlog_data_v1',
+        lastSavedAt: '',
+        importError: '',
+        confirmActionType: '',
+
+        // Toast 提示
+        toastMessage: '',
+        toastTimer: null,
+
+        // 豆单数据（在 init 中从 localStorage 加载，无缓存时使用示例数据）
+        beans: [],
+
+        init() {
+          this.loadFromStorage();
+        },
+
+        getSampleData() {
+          return {
+            beans: [
+              {
+                id: 'bean-1',
+                brand: '乔治队长',
+                name: 'cherrylee 瑰夏 1931 SOE',
+                process: '水洗',
+                roast: '浅',
+                weight: 200,
+                price: 98,
+                originalPrice: 128,
+                originalWeight: 200,
+                historyBestPrice: 98,
+                openDate: '2026-12-20',
+                finishDate: '',
+                status: '在喝',
+                rating: 5,
+                tags: ['茉莉花', '白桃', '明亮酸质']
+              },
+              {
+                id: 'bean-2',
+                brand: '启程拓殖',
+                name: '耶加雪菲 沃卡村',
+                process: '日晒',
+                roast: '中浅',
+                weight: 227,
+                price: 68,
+                originalPrice: 88,
+                originalWeight: 227,
+                historyBestPrice: 62,
+                openDate: '2026-12-25',
+                finishDate: '',
+                status: '在喝',
+                rating: 4,
+                tags: ['蓝莓果酱', '柑橘', '甜感高']
+              },
+              {
+                id: 'bean-3',
+                brand: '治光师',
+                name: '野草莓 意式拼配',
+                process: '拼配',
+                roast: '中深',
+                weight: 454,
+                price: 88,
+                originalPrice: 118,
+                originalWeight: 454,
+                historyBestPrice: 88,
+                openDate: '2026-11-28',
+                finishDate: '2026-12-22',
+                status: '已喝完',
+                rating: 4,
+                tags: ['草莓奶油', '黑巧克力', '口粮豆'],
+                purchases: [
+                  {
+                    id: 'pur-sample-3a',
+                    date: '2026-10-12',
+                    weight: 454,
+                    price: 96,
+                    unitPrice: 0.211,
+                    note: '日常活动价'
+                  },
+                  {
+                    id: 'pur-sample-3b',
+                    date: '2026-11-25',
+                    weight: 454,
+                    price: 88,
+                    unitPrice: 0.194,
+                    note: '大促满减券'
+                  }
+                ]
+              }
+            ]
+          };
+        },
+
+        parseOptionalPrice(val) {
+          if (val === '' || val === null || val === undefined) return null;
+          const num = Number(val);
+          return (!isNaN(num) && num > 0) ? num : null;
+        },
+
+        normalizeBeans(beansList) {
+          let migrated = false;
+          const today = this.getTodayStr();
+          const normalized = beansList.map(bean => {
+            const copy = { ...bean };
+            copy.originalPrice = this.parseOptionalPrice(copy.originalPrice);
+            copy.originalWeight = this.parseOptionalPrice(copy.originalWeight);
+
+            if (!Array.isArray(copy.purchases) || copy.purchases.length === 0) {
+              const w = Number(copy.weight || 0);
+              const p = Number(copy.price);
+              if (w > 0 && copy.price !== '' && copy.price !== undefined && !isNaN(p)) {
+                copy.purchases = [{
+                  id: 'pur-init-' + copy.id,
+                  date: copy.openDate || today,
+                  weight: w,
+                  price: p,
+                  unitPrice: Number((p / w).toFixed(3)),
+                  note: '初始购入'
+                }];
+              } else {
+                copy.purchases = [];
+              }
+              migrated = true;
+            } else {
+              // 兼容老数据：若 Bean 自身未设 originalPrice，但某条购买记录里带有 originalPrice，自动提取到豆子档案级别
+              if (!copy.originalPrice) {
+                const sortedByDate = [...copy.purchases].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+                const donor = sortedByDate.find(item => this.parseOptionalPrice(item.originalPrice) !== null);
+                if (donor) {
+                  copy.originalPrice = this.parseOptionalPrice(donor.originalPrice);
+                  copy.originalWeight = this.parseOptionalPrice(donor.weight) || this.parseOptionalPrice(copy.weight);
+                  migrated = true;
+                }
+              }
+
+              copy.purchases = copy.purchases.map((item, idx) => {
+                const w = Number(item.weight || 0);
+                const p = Number(item.price || 0);
+                const up = w > 0 ? Number((p / w).toFixed(3)) : Number(item.unitPrice || 0);
+                return {
+                  id: item.id || ('pur-' + copy.id + '-' + idx),
+                  date: item.date || copy.openDate || '',
+                  weight: w,
+                  price: p,
+                  unitPrice: up,
+                  note: item.note || ''
+                };
+              });
+            }
+
+            // 若豆子已设固定原价但没有基准克重，默认回退为豆子当前净重
+            if (copy.originalPrice && !copy.originalWeight) {
+              copy.originalWeight = this.parseOptionalPrice(copy.weight);
+            }
+            return copy;
+          });
+          return { beans: normalized, migrated };
+        },
+
+        loadFromStorage() {
+          try {
+            const raw = localStorage.getItem(this.storageKey);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              // 兼容新版 { beans } 与旧版 { beans, brewLogs }，完整保留豆单与购买记录
+              if (parsed && Array.isArray(parsed.beans)) {
+                const { beans, migrated } = this.normalizeBeans(parsed.beans);
+                this.beans = beans;
+                this.lastSavedAt = parsed.savedAt || '';
+                if (migrated) this.persistData();
+                return;
+              }
+            }
+          } catch (e) {
+            console.warn('读取 localStorage 失败，回退至示例数据', e);
+          }
+          const sample = this.getSampleData();
+          const { beans } = this.normalizeBeans(sample.beans);
+          this.beans = beans;
+          this.persistData();
+        },
+
+        persistData() {
+          try {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const ss = String(now.getSeconds()).padStart(2, '0');
+            const savedAt = `${hh}:${mm}:${ss}`;
+            localStorage.setItem(this.storageKey, JSON.stringify({
+              version: 2,
+              savedAt,
+              beans: this.beans
+            }));
+            this.lastSavedAt = savedAt;
+          } catch (e) {
+            console.warn('写入 localStorage 失败', e);
+          }
+        },
+
+        // --- 计算属性 ---
+        get drinkingCount() {
+          return this.beans.filter(b => b.status === '在喝').length;
+        },
+
+        get stockCount() {
+          return this.beans.filter(b => b.status === '库存中').length;
+        },
+
+        get avgPricePerGram() {
+          const totalWeight = this.totalBoughtWeight;
+          const totalPrice = this.totalSpent;
+          if (!totalWeight) return '0.000';
+          return (totalPrice / totalWeight).toFixed(3);
+        },
+
+        get finishedBeans() {
+          return this.beans
+            .filter(b => b.status === '已喝完' && b.openDate && b.finishDate)
+            .sort((a, b) => (b.finishDate || '').localeCompare(a.finishDate || ''));
+        },
+
+        get totalSpent() {
+          return this.beans.reduce((sum, b) => {
+            if (Array.isArray(b.purchases) && b.purchases.length > 0) {
+              return sum + b.purchases.reduce((s, p) => s + Number(p.price || 0), 0);
+            }
+            return sum + Number(b.price || 0);
+          }, 0);
+        },
+
+        get totalBoughtWeight() {
+          return this.beans.reduce((sum, b) => {
+            if (Array.isArray(b.purchases) && b.purchases.length > 0) {
+              return sum + b.purchases.reduce((s, p) => s + Number(p.weight || 0), 0);
+            }
+            return sum + Number(b.weight || 0);
+          }, 0);
+        },
+
+        get totalPurchaseCount() {
+          return this.beans.reduce((sum, b) => {
+            if (Array.isArray(b.purchases) && b.purchases.length > 0) {
+              return sum + b.purchases.length;
+            }
+            return sum + 1;
+          }, 0);
+        },
+
+        get purchaseTargetBean() {
+          if (!this.purchaseTargetBeanId) return null;
+          return this.beans.find(b => b.id === this.purchaseTargetBeanId) || null;
+        },
+
+        get purchasePreviewInfo() {
+          const w = Number(this.purchaseForm.weight);
+          const p = Number(this.purchaseForm.price);
+          if (!w || w <= 0 || this.purchaseForm.price === '' || isNaN(p) || p < 0) {
+            return {
+              unitPriceText: '—',
+              badge: '',
+              badgeClass: '',
+              isLow: false,
+              compareText: '输入净重与实付价后自动折算单克价并与历史最低价对比'
+            };
+          }
+          const unitPrice = Number((p / w).toFixed(3));
+          const bean = this.purchaseTargetBean;
+          if (!bean) {
+            return {
+              unitPriceText: unitPrice.toFixed(3),
+              badge: '',
+              badgeClass: '',
+              isLow: false,
+              compareText: ''
+            };
+          }
+          const stats = this.getBeanPurchaseStats(bean);
+          const prevMin = stats.minUnitPrice;
+          if (!prevMin || prevMin <= 0) {
+            return {
+              unitPriceText: unitPrice.toFixed(3),
+              badge: '首次记录',
+              badgeClass: 'bg-cafe-accentSoft text-cafe-accent',
+              isLow: true,
+              compareText: '将作为该豆的历史基准单克价'
+            };
+          }
+          const diff = unitPrice - prevMin;
+          if (diff < -0.0005) {
+            return {
+              unitPriceText: unitPrice.toFixed(3),
+              badge: '🎉 刷新史低',
+              badgeClass: 'bg-cafe-berry text-white',
+              isLow: true,
+              compareText: `比史低 ${prevMin.toFixed(3)} 元/g 省 ${Math.abs(diff).toFixed(3)} 元/g`
+            };
+          }
+          if (Math.abs(diff) <= 0.0005) {
+            return {
+              unitPriceText: unitPrice.toFixed(3),
+              badge: '✨ 持平史低',
+              badgeClass: 'bg-cafe-berrySoft text-cafe-berry',
+              isLow: true,
+              compareText: `与历史最低 ${prevMin.toFixed(3)} 元/g 持平`
+            };
+          }
+          return {
+            unitPriceText: unitPrice.toFixed(3),
+            badge: '',
+            badgeClass: '',
+            isLow: false,
+            compareText: `比史低 ${prevMin.toFixed(3)} 元/g 贵 ${diff.toFixed(3)} 元/g`
+          };
+        },
+
+        get avgDailyUsage() {
+          if (!this.finishedBeans.length) return 0;
+          const totalW = this.finishedBeans.reduce((s, b) => s + Number(b.weight || 0), 0);
+          const totalD = this.finishedBeans.reduce((s, b) => s + this.getCycleDays(b), 0);
+          if (!totalD) return 0;
+          return totalW / totalD;
+        },
+
+        get avgDailyUsageText() {
+          return this.avgDailyUsage > 0 ? this.avgDailyUsage.toFixed(1) : '—';
+        },
+
+        get avgCycleDays() {
+          if (!this.finishedBeans.length) return 0;
+          const sum = this.finishedBeans.reduce((s, b) => s + this.getCycleDays(b), 0);
+          return sum / this.finishedBeans.length;
+        },
+
+        get avgCycleDaysText() {
+          return this.avgCycleDays > 0 ? this.avgCycleDays.toFixed(1) : '—';
+        },
+
+        get filteredBeans() {
+          let list = this.beans.filter(b => {
+            const matchStatus = this.beanFilterStatus === '全部' || b.status === this.beanFilterStatus;
+            const matchProcess = this.beanFilterProcess === '全部' || b.process === this.beanFilterProcess;
+            return matchStatus && matchProcess;
+          });
+
+          return [...list].sort((a, b) => {
+            if (this.beanSortBy === 'priceAsc') {
+              return this.calcPricePerGram(a) - this.calcPricePerGram(b);
+            }
+            if (this.beanSortBy === 'priceDesc') {
+              return this.calcPricePerGram(b) - this.calcPricePerGram(a);
+            }
+            if (this.beanSortBy === 'ratingDesc') {
+              return Number(b.rating || 0) - Number(a.rating || 0);
+            }
+            // 默认 latestOpen：按开封日期倒序，未开封排后面
+            const da = a.openDate || '0000-00-00';
+            const db = b.openDate || '0000-00-00';
+            return db.localeCompare(da);
+          });
+        },
+
+        get formPreviewPricePerGram() {
+          return this.calcPricePerGram(this.beanForm).toFixed(3);
+        },
+
+        // --- 月度支出统计（基于 purchases[].date 的 YYYY-MM） ---
+        get monthlyAggResult() {
+          const map = {};
+          let undatedCount = 0;
+          let undatedSpent = 0;
+          this.beans.forEach(bean => {
+            const list = Array.isArray(bean.purchases) ? bean.purchases : [];
+            list.forEach(p => {
+              const price = Number(p.price || 0);
+              const weight = Number(p.weight || 0);
+              const dateStr = typeof p.date === 'string' ? p.date.trim() : '';
+              if (/^\d{4}-\d{2}/.test(dateStr)) {
+                const ym = dateStr.slice(0, 7);
+                if (!map[ym]) map[ym] = { spent: 0, count: 0, weight: 0 };
+                map[ym].spent += price;
+                map[ym].count += 1;
+                map[ym].weight += weight;
+              } else {
+                undatedCount += 1;
+                undatedSpent += price;
+              }
+            });
+          });
+          return { map, undatedCount, undatedSpent };
+        },
+
+        get monthlyChartData() {
+          const { map } = this.monthlyAggResult;
+          const now = new Date();
+          const curYear = now.getFullYear();
+          const curMonth = now.getMonth(); // 0-indexed
+          const range = this.monthlyChartRange === 12 ? 12 : 6;
+          const months = [];
+
+          for (let i = range - 1; i >= 0; i--) {
+            const d = new Date(curYear, curMonth - i, 1);
+            const y = d.getFullYear();
+            const m = d.getMonth() + 1;
+            const key = `${y}-${String(m).padStart(2, '0')}`;
+            const agg = map[key] || { spent: 0, count: 0, weight: 0 };
+            const isCurrent = (i === 0);
+            const shortLabel = (m === 1 && y !== curYear) || (range === 12 && i === range - 1 && y !== curYear)
+              ? `${String(y).slice(2)}/${m}月`
+              : `${m}月`;
+            months.push({
+              key,
+              year: y,
+              month: m,
+              shortLabel,
+              fullLabel: `${y}年${m}月`,
+              spent: Number(agg.spent.toFixed(2)),
+              count: agg.count,
+              weight: Math.round(agg.weight),
+              isCurrent
+            });
+          }
+
+          const maxSpent = Math.max(...months.map(item => item.spent), 0);
+          return months.map(item => ({
+            ...item,
+            heightPct: maxSpent > 0 && item.spent > 0
+              ? Math.max(8, Math.round((item.spent / maxSpent) * 100))
+              : 0
+          }));
+        },
+
+        get monthlySummary() {
+          const { map, undatedCount, undatedSpent } = this.monthlyAggResult;
+          const now = new Date();
+          const curY = now.getFullYear();
+          const curM = now.getMonth();
+          const curKey = `${curY}-${String(curM + 1).padStart(2, '0')}`;
+          const prevDate = new Date(curY, curM - 1, 1);
+          const prevKey = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+
+          const currentMonthSpent = map[curKey] ? map[curKey].spent : 0;
+          const lastMonthSpent = map[prevKey] ? map[prevKey].spent : 0;
+          const momDiff = Number((currentMonthSpent - lastMonthSpent).toFixed(2));
+
+          let momText = '与上月持平';
+          if (momDiff > 0) {
+            momText = `较上月 +¥${this.formatMoneyShort(momDiff)}`;
+          } else if (momDiff < 0) {
+            momText = `较上月 -¥${this.formatMoneyShort(Math.abs(momDiff))}`;
+          }
+
+          const activeMonths = Object.values(map).filter(v => v.spent > 0);
+          const activeMonthCount = activeMonths.length;
+          const avgActiveMonthSpent = activeMonthCount > 0
+            ? activeMonths.reduce((s, v) => s + v.spent, 0) / activeMonthCount
+            : 0;
+
+          return {
+            currentMonthLabel: `${curY}年${curM + 1}月`,
+            currentMonthSpent,
+            lastMonthSpent,
+            momDiff,
+            momText,
+            activeMonthCount,
+            avgActiveMonthSpent,
+            undatedCount,
+            undatedSpent
+          };
+        },
+
+        get activeMonthDetail() {
+          const targetKey = this.hoveredMonthKey || this.selectedMonthKey;
+          if (!targetKey) return null;
+          return this.monthlyChartData.find(m => m.key === targetKey) || null;
+        },
+
+        formatMoneyShort(num) {
+          const n = Number(num || 0);
+          if (Math.abs(n - Math.round(n)) < 0.05) return String(Math.round(n));
+          return n.toFixed(1);
+        },
+
+        formatMoneyCompact(num) {
+          const n = Number(num || 0);
+          if (n === 0) return '0';
+          if (Math.abs(n - Math.round(n)) < 0.05) return String(Math.round(n));
+          return n.toFixed(1);
+        },
+
+        // --- 豆子固定原价与跨克重折扣计算 ---
+        getBeanOriginalInfo(beanOrForm) {
+          if (!beanOrForm) return null;
+          const origPrice = this.parseOptionalPrice(beanOrForm.originalPrice);
+          if (!origPrice) return null;
+          const origWeight = this.parseOptionalPrice(beanOrForm.originalWeight) || this.parseOptionalPrice(beanOrForm.weight);
+          if (!origWeight) return null;
+          const unitOriginalPrice = origPrice / origWeight;
+          return {
+            originalPrice: origPrice,
+            originalWeight: origWeight,
+            unitOriginalPrice,
+            summaryText: `固定原价：¥${origPrice.toFixed(1)} / ${origWeight}g（${unitOriginalPrice.toFixed(3)} 元/g）`
+          };
+        },
+
+        getDiscountAgainstBean(priceRaw, weightRaw, beanOrForm) {
+          if (priceRaw === '' || priceRaw === null || priceRaw === undefined) return null;
+          const price = Number(priceRaw);
+          const weight = Number(weightRaw);
+          if (isNaN(price) || isNaN(weight) || price < 0 || weight <= 0) return null;
+
+          const origInfo = this.getBeanOriginalInfo(beanOrForm);
+          if (!origInfo) return null;
+
+          const isSameWeight = Math.abs(weight - origInfo.originalWeight) < 0.01;
+          const equivOriginal = isSameWeight ? origInfo.originalPrice : (origInfo.unitOriginalPrice * weight);
+          if (equivOriginal <= price) return null;
+
+          const saved = equivOriginal - price;
+          const discount = (price / equivOriginal) * 10;
+          const discountStr = discount.toFixed(1);
+          const savedStr = saved.toFixed(1);
+          const equivOrigStr = equivOriginal.toFixed(1);
+          return {
+            discountLabel: `${discountStr}折`,
+            originalFormatted: equivOrigStr,
+            savedFormatted: savedStr,
+            isScaled: !isSameWeight,
+            previewText: `约 ${discountStr} 折 · 省 ¥${savedStr}` + (isSameWeight ? '' : `（按 ${weight}g 折算原价 ¥${equivOrigStr}）`)
+          };
+        },
+
+        // --- 豆单 CRUD & 状态流转 ---
+        getTodayStr() {
+          const d = new Date();
+          const y = d.getFullYear();
+          const m = String(d.getMonth() + 1).padStart(2, '0');
+          const day = String(d.getDate()).padStart(2, '0');
+          return `${y}-${m}-${day}`;
+        },
+
+        showToast(msg) {
+          this.toastMessage = msg;
+          if (this.toastTimer) clearTimeout(this.toastTimer);
+          this.toastTimer = setTimeout(() => {
+            this.toastMessage = '';
+          }, 2400);
+        },
+
+        getStatusCount(st) {
+          if (st === '全部') return this.beans.length;
+          return this.beans.filter(b => b.status === st).length;
+        },
+
+        openBeanModal(bean = null) {
+          this.beanFormError = '';
+          if (bean) {
+            this.editingBeanId = bean.id;
+            this.beanForm = {
+              brand: bean.brand || '',
+              name: bean.name || '',
+              process: bean.process || '水洗',
+              roast: bean.roast || '浅',
+              weight: bean.weight ?? 200,
+              price: bean.price ?? '',
+              originalPrice: bean.originalPrice ?? '',
+              originalWeight: bean.originalWeight ?? '',
+              historyBestPrice: bean.historyBestPrice ?? '',
+              status: bean.status || '库存中',
+              openDate: bean.openDate || '',
+              finishDate: bean.finishDate || '',
+              rating: Number(bean.rating || 4),
+              tagsText: Array.isArray(bean.tags) ? bean.tags.join(', ') : ''
+            };
+          } else {
+            this.editingBeanId = null;
+            this.beanForm = {
+              brand: '',
+              name: '',
+              process: '水洗',
+              roast: '浅',
+              weight: 200,
+              price: '',
+              originalPrice: '',
+              originalWeight: '',
+              historyBestPrice: '',
+              status: '在喝',
+              openDate: this.getTodayStr(),
+              finishDate: '',
+              rating: 4,
+              tagsText: ''
+            };
+          }
+          this.beanModalOpen = true;
+        },
+
+        closeBeanModal() {
+          this.beanModalOpen = false;
+          this.beanFormError = '';
+        },
+
+        onFormStatusChange() {
+          const today = this.getTodayStr();
+          if (this.beanForm.status === '库存中') {
+            this.beanForm.openDate = '';
+            this.beanForm.finishDate = '';
+          } else if (this.beanForm.status === '在喝') {
+            if (!this.beanForm.openDate) this.beanForm.openDate = today;
+            this.beanForm.finishDate = '';
+          } else if (this.beanForm.status === '已喝完') {
+            if (!this.beanForm.openDate) this.beanForm.openDate = today;
+            if (!this.beanForm.finishDate) this.beanForm.finishDate = today;
+          }
+        },
+
+        saveBean() {
+          const weight = Number(this.beanForm.weight);
+          const price = Number(this.beanForm.price);
+          const origRaw = this.beanForm.originalPrice;
+          const originalPrice = origRaw === '' || origRaw === null ? null : Number(origRaw);
+          const origWeightRaw = this.beanForm.originalWeight;
+          const originalWeight = origWeightRaw === '' || origWeightRaw === null ? null : Number(origWeightRaw);
+          const bestPriceRaw = this.beanForm.historyBestPrice;
+          const historyBestPrice = bestPriceRaw === '' || bestPriceRaw === null ? null : Number(bestPriceRaw);
+
+          if (!this.beanForm.brand || !this.beanForm.name) {
+            this.beanFormError = '请填写品牌和豆名';
+            return;
+          }
+          if (!weight || weight <= 0) {
+            this.beanFormError = '请输入有效的净重（大于 0g）';
+            return;
+          }
+          if (this.beanForm.price === '' || isNaN(price) || price < 0) {
+            this.beanFormError = '请输入有效的实付到手价';
+            return;
+          }
+          if (originalPrice !== null && (isNaN(originalPrice) || originalPrice < 0)) {
+            this.beanFormError = '固定原价格式不正确';
+            return;
+          }
+          if (originalWeight !== null && (isNaN(originalWeight) || originalWeight <= 0)) {
+            this.beanFormError = '原价基准克重必须大于 0g';
+            return;
+          }
+          if (historyBestPrice !== null && (isNaN(historyBestPrice) || historyBestPrice < 0)) {
+            this.beanFormError = '历史最低价格式不正确';
+            return;
+          }
+
+          const tags = (this.beanForm.tagsText || '')
+            .split(/[,，、\s]+/)
+            .map(t => t.trim())
+            .filter(Boolean);
+
+          const cleanOriginalPrice = originalPrice && originalPrice > 0 ? originalPrice : null;
+          const cleanOriginalWeight = cleanOriginalPrice
+            ? (originalWeight && originalWeight > 0 ? originalWeight : weight)
+            : null;
+
+          const payload = {
+            brand: this.beanForm.brand,
+            name: this.beanForm.name,
+            process: this.beanForm.process,
+            roast: this.beanForm.roast,
+            weight,
+            price,
+            originalPrice: cleanOriginalPrice,
+            originalWeight: cleanOriginalWeight,
+            historyBestPrice,
+            status: this.beanForm.status,
+            openDate: this.beanForm.openDate || '',
+            finishDate: this.beanForm.status === '已喝完' ? (this.beanForm.finishDate || this.getTodayStr()) : '',
+            rating: Number(this.beanForm.rating || 4),
+            tags
+          };
+
+          if (this.editingBeanId) {
+            const idx = this.beans.findIndex(b => b.id === this.editingBeanId);
+            if (idx !== -1) {
+              const existing = this.beans[idx];
+              let purchases = Array.isArray(existing.purchases) ? [...existing.purchases] : [];
+              // 若只有 1 条初始购买记录，编辑克重/价格时同步更新该记录以保持数据一致
+              if (purchases.length === 1) {
+                purchases[0] = {
+                  ...purchases[0],
+                  weight,
+                  price,
+                  unitPrice: Number((price / weight).toFixed(3))
+                };
+              } else if (purchases.length === 0) {
+                purchases = [{
+                  id: 'pur-' + Date.now(),
+                  date: payload.openDate || this.getTodayStr(),
+                  weight,
+                  price,
+                  unitPrice: Number((price / weight).toFixed(3)),
+                  note: '初始购入'
+                }];
+              }
+              this.beans[idx] = { ...existing, ...payload, purchases };
+            }
+            this.showToast('已更新豆单信息');
+          } else {
+            const newId = 'bean-' + Date.now();
+            this.beans.unshift({
+              id: newId,
+              ...payload,
+              purchases: [{
+                id: 'pur-' + Date.now(),
+                date: payload.openDate || this.getTodayStr(),
+                weight,
+                price,
+                unitPrice: Number((price / weight).toFixed(3)),
+                note: '首次购入'
+              }]
+            });
+            this.showToast('已添加新豆单');
+          }
+
+          this.persistData();
+          this.closeBeanModal();
+        },
+
+        // --- 历史购买记录 & 快速复购 ---
+        togglePurchaseExpand(beanId) {
+          this.expandedPurchaseBeanIds[beanId] = !this.expandedPurchaseBeanIds[beanId];
+        },
+
+        isPurchaseExpanded(beanId) {
+          return Boolean(this.expandedPurchaseBeanIds[beanId]);
+        },
+
+        getSortedPurchases(bean) {
+          const list = Array.isArray(bean.purchases) ? bean.purchases : [];
+          return [...list].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        },
+
+        getBeanPurchaseStats(bean) {
+          const list = this.getSortedPurchases(bean);
+          if (!list.length) {
+            const ppg = this.calcPricePerGram(bean);
+            return {
+              count: 0,
+              totalWeight: Number(bean.weight || 0),
+              totalSpent: Number(bean.price || 0),
+              avgUnitPrice: ppg,
+              minUnitPrice: ppg,
+              bestPurchaseId: null
+            };
+          }
+          const totalWeight = list.reduce((s, p) => s + Number(p.weight || 0), 0);
+          const totalSpent = list.reduce((s, p) => s + Number(p.price || 0), 0);
+          const avgUnitPrice = totalWeight > 0 ? totalSpent / totalWeight : 0;
+          let minUnitPrice = Infinity;
+          let bestPurchaseId = null;
+          list.forEach(p => {
+            const up = Number(p.unitPrice);
+            if (up < minUnitPrice) {
+              minUnitPrice = up;
+              bestPurchaseId = p.id;
+            }
+          });
+          return {
+            count: list.length,
+            totalWeight,
+            totalSpent,
+            avgUnitPrice,
+            minUnitPrice: minUnitPrice === Infinity ? 0 : minUnitPrice,
+            bestPurchaseId
+          };
+        },
+
+        onQuickRepurchaseSelect(event) {
+          const beanId = event.target.value;
+          if (!beanId) return;
+          const bean = this.beans.find(b => b.id === beanId);
+          event.target.value = '';
+          if (bean) {
+            this.closeBeanModal();
+            this.openPurchaseModal(bean);
+          }
+        },
+
+        openPurchaseModal(bean) {
+          if (!bean) return;
+          this.purchaseFormError = '';
+          this.purchaseTargetBeanId = bean.id;
+          const sorted = this.getSortedPurchases(bean);
+          const lastWeight = sorted.length ? sorted[0].weight : (bean.weight || 200);
+          this.purchaseForm = {
+            date: this.getTodayStr(),
+            weight: lastWeight,
+            price: '',
+            note: '',
+            updateStatus: bean.status === '已喝完' ? '库存中' : 'keep'
+          };
+          this.purchaseModalOpen = true;
+        },
+
+        closePurchaseModal() {
+          this.purchaseModalOpen = false;
+          this.purchaseFormError = '';
+        },
+
+        savePurchase() {
+          const bean = this.purchaseTargetBean;
+          if (!bean) return;
+          const weight = Number(this.purchaseForm.weight);
+          const price = Number(this.purchaseForm.price);
+          if (!weight || weight <= 0) {
+            this.purchaseFormError = '请输入有效的净重（大于 0g）';
+            return;
+          }
+          if (this.purchaseForm.price === '' || isNaN(price) || price < 0) {
+            this.purchaseFormError = '请输入有效的实付到手价';
+            return;
+          }
+
+          const unitPrice = Number((price / weight).toFixed(3));
+          const prevStats = this.getBeanPurchaseStats(bean);
+          const newPurchase = {
+            id: 'pur-' + Date.now(),
+            date: this.purchaseForm.date || this.getTodayStr(),
+            weight,
+            price,
+            unitPrice,
+            note: this.purchaseForm.note || ''
+          };
+
+          if (!Array.isArray(bean.purchases)) bean.purchases = [];
+          bean.purchases.unshift(newPurchase);
+
+          // 同步最新一袋的价格与克重到豆单卡片主展示（固定原价 originalPrice / originalWeight 保持不变）
+          bean.weight = weight;
+          bean.price = price;
+
+          // 如果新记录单克价更便宜，自动更新 historyBestPrice
+          if (
+            bean.historyBestPrice === null ||
+            bean.historyBestPrice === '' ||
+            bean.historyBestPrice === undefined ||
+            prevStats.count === 0 ||
+            unitPrice <= prevStats.minUnitPrice
+          ) {
+            bean.historyBestPrice = price;
+          }
+
+          // 可选状态流转
+          if (this.purchaseForm.updateStatus === '库存中') {
+            bean.status = '库存中';
+            bean.openDate = '';
+            bean.finishDate = '';
+          } else if (this.purchaseForm.updateStatus === '在喝') {
+            bean.status = '在喝';
+            bean.openDate = this.purchaseForm.date || this.getTodayStr();
+            bean.finishDate = '';
+          }
+
+          this.expandedPurchaseBeanIds[bean.id] = true;
+          this.persistData();
+          this.closePurchaseModal();
+          this.showToast(
+            prevStats.count > 0 && unitPrice < prevStats.minUnitPrice
+              ? `🎉 已记录复购并刷新史低（${unitPrice.toFixed(3)} 元/g）`
+              : `已为「${bean.name}」新增一条购买记录`
+          );
+        },
+
+        deletePurchase(bean, purchaseId) {
+          if (!Array.isArray(bean.purchases)) return;
+          bean.purchases = bean.purchases.filter(p => p.id !== purchaseId);
+          // 删除后同步最新一条记录为当前展示价，并重算 historyBestPrice（固定原价保持不变）
+          const sorted = this.getSortedPurchases(bean);
+          if (sorted.length > 0) {
+            bean.weight = sorted[0].weight;
+            bean.price = sorted[0].price;
+            const best = sorted.reduce((min, cur) => (cur.unitPrice < min.unitPrice ? cur : min), sorted[0]);
+            bean.historyBestPrice = best.price;
+          }
+          this.persistData();
+          this.showToast('已删除该条购买记录');
+        },
+
+        confirmDeleteBean(bean) {
+          this.deleteTargetBean = bean;
+        },
+
+        executeDeleteBean() {
+          if (!this.deleteTargetBean) return;
+          const targetId = this.deleteTargetBean.id;
+          this.beans = this.beans.filter(b => b.id !== targetId);
+          this.deleteTargetBean = null;
+          this.persistData();
+          this.showToast('已删除该豆单');
+        },
+
+        startDrinking(bean) {
+          bean.status = '在喝';
+          bean.openDate = this.getTodayStr();
+          bean.finishDate = '';
+          this.persistData();
+          this.showToast(`「${bean.name}」已开封计时`);
+        },
+
+        markFinished(bean) {
+          const today = this.getTodayStr();
+          if (!bean.openDate) bean.openDate = today;
+          bean.finishDate = today;
+          bean.status = '已喝完';
+          this.persistData();
+          const days = this.getCycleDays(bean);
+          this.showToast(`已标记喝完，共消耗 ${days} 天`);
+        },
+
+        reopenBean(bean) {
+          bean.status = '在喝';
+          bean.finishDate = '';
+          if (!bean.openDate) bean.openDate = this.getTodayStr();
+          this.persistData();
+          this.showToast(`「${bean.name}」已恢复为在喝`);
+        },
+
+        getHistoryPriceInfo(bean) {
+          // 若该豆有多条历史购买记录，按单克价（元/g）进行跨克重公平对比
+          if (Array.isArray(bean.purchases) && bean.purchases.length > 1 && Number(bean.weight) > 0 && bean.price !== '') {
+            const currentUnit = Number((Number(bean.price) / Number(bean.weight)).toFixed(3));
+            const stats = this.getBeanPurchaseStats(bean);
+            const minUnit = stats.minUnitPrice;
+            if (minUnit > 0) {
+              const diff = currentUnit - minUnit;
+              if (diff <= 0.0005) {
+                return {
+                  isLow: true,
+                  text: `历史最低单克价 ${minUnit.toFixed(3)} 元/g（共 ${stats.count} 次购入）`
+                };
+              }
+              return {
+                isLow: false,
+                text: `比史低 ${minUnit.toFixed(3)} 元/g 贵 ${diff.toFixed(3)} 元/g（共 ${stats.count} 次购入）`
+              };
+            }
+          }
+
+          const price = Number(bean.price);
+          const best = bean.historyBestPrice;
+          if (best === null || best === '' || best === undefined || isNaN(Number(best)) || Number(best) <= 0 || bean.price === '') {
+            return { isLow: false, text: '' };
+          }
+          const bestNum = Number(best);
+          if (price < bestNum) {
+            return {
+              isLow: true,
+              text: `刷新史低！比历史最低 ¥${bestNum} 省 ¥${(bestNum - price).toFixed(1)}`
+            };
+          }
+          if (price === bestNum) {
+            return {
+              isLow: true,
+              text: `持平历史最低价 ¥${bestNum}`
+            };
+          }
+          return {
+            isLow: false,
+            text: `高于历史最低价 ¥${bestNum}（贵 ¥${(price - bestNum).toFixed(1)}）`
+          };
+        },
+
+        // --- 辅助格式化方法 ---
+        calcPricePerGram(bean) {
+          if (!bean.weight || Number(bean.weight) <= 0) return 0;
+          return Number(bean.price) / Number(bean.weight);
+        },
+
+        formatPricePerGram(bean) {
+          return this.calcPricePerGram(bean).toFixed(3);
+        },
+
+        getCostTier(bean) {
+          const ppg = this.calcPricePerGram(bean);
+          if (ppg < 0.25) {
+            return { label: '口粮', cls: 'bg-cafe-sageSoft text-cafe-sage' };
+          }
+          if (ppg <= 0.45) {
+            return { label: '进阶', cls: 'bg-cafe-accentSoft text-cafe-accent' };
+          }
+          return { label: '高端', cls: 'bg-cafe-ink text-cafe-bg' };
+        },
+
+        getCycleDays(bean) {
+          if (!bean.openDate) return 0;
+          const start = new Date(bean.openDate + 'T00:00:00');
+          const end = bean.finishDate
+            ? new Date(bean.finishDate + 'T00:00:00')
+            : new Date();
+          const diff = Math.round((end - start) / (1000 * 60 * 60 * 24));
+          return Math.max(1, diff);
+        },
+
+        getCycleText(bean) {
+          if (bean.status === '库存中' || !bean.openDate) return '未开封';
+          const days = this.getCycleDays(bean);
+          if (bean.status === '已喝完') return `共 ${days} 天喝完`;
+          return `已喝 ${days} 天`;
+        },
+
+        getDailyUsage(bean) {
+          const days = this.getCycleDays(bean);
+          if (!days || !bean.weight) return '0.0';
+          return (Number(bean.weight) / days).toFixed(1);
+        },
+
+        // --- 统计辅助 & JSON 导入导出 ---
+        getDailyUsageBarWidth(bean) {
+          if (!this.finishedBeans.length) return 0;
+          const maxUsage = Math.max(...this.finishedBeans.map(b => Number(this.getDailyUsage(b))), 1);
+          const current = Number(this.getDailyUsage(bean));
+          return Math.max(8, Math.min(100, Math.round((current / maxUsage) * 100)));
+        },
+
+        exportJson() {
+          const payload = {
+            app: 'BeanLog',
+            version: 2,
+            exportedAt: new Date().toISOString(),
+            beans: this.beans
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `beanlog-backup-${this.getTodayStr()}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          this.showToast('已导出 JSON 备份文件');
+        },
+
+        handleImportFile(event) {
+          this.importError = '';
+          const file = event.target.files && event.target.files[0];
+          if (!file) return;
+
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            try {
+              const parsed = JSON.parse(e.target.result);
+              if (!parsed || typeof parsed !== 'object') {
+                throw new Error('文件内容不是有效的 JSON 对象');
+              }
+              // 同时兼容新版 { beans: [...] } 与包含 brewLogs 的旧版备份（自动忽略 brewLogs）
+              if (!Array.isArray(parsed.beans)) {
+                throw new Error('缺少必要的 beans 数组字段，请确认选择的是 BeanLog 备份文件');
+              }
+              const validBeans = parsed.beans.every(b => b && typeof b === 'object' && b.id && b.name);
+              if (!validBeans) {
+                throw new Error('部分豆单缺少必要字段（如 id / name）');
+              }
+
+              const { beans } = this.normalizeBeans(parsed.beans);
+              this.beans = beans;
+              this.persistData();
+              this.showToast(`导入成功：已恢复 ${this.beans.length} 支豆单、${this.totalPurchaseCount} 条购买记录`);
+            } catch (err) {
+              this.importError = '导入失败：' + (err.message || 'JSON 格式解析错误');
+            } finally {
+              event.target.value = '';
+            }
+          };
+          reader.onerror = () => {
+            this.importError = '读取文件失败，请重试';
+            event.target.value = '';
+          };
+          reader.readAsText(file, 'utf-8');
+        },
+
+        executeDataAction() {
+          this.importError = '';
+          if (this.confirmActionType === 'clearAll') {
+            this.beans = [];
+            this.persistData();
+            this.showToast('已清空全部数据');
+          } else if (this.confirmActionType === 'resetSample') {
+            const sample = this.getSampleData();
+            const { beans } = this.normalizeBeans(sample.beans);
+            this.beans = beans;
+            this.persistData();
+            this.showToast('已重置为示例数据');
+          }
+          this.confirmActionType = '';
+        }
+      };
+    }
+  </script>
+</body>
+</html>
